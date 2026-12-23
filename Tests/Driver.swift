@@ -29,6 +29,11 @@ func run(_ a: [String]) {
   let clip = app.clip
   let b = clip.board
   switch a[0] {
+  case "screen":
+    do {
+      try screenChecks()
+      answer()
+    } catch { answer("ERROR") }
   case "hotkey":
     // Use an uncommon combination only for the synchronous conflict check.
     guard app.register(kVK_F19), let first = app.hot else {

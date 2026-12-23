@@ -132,6 +132,7 @@ final class Settings: NSWindow {
         return
       }
       UserDefaults.standard.set(i, forKey: "shortcut")
+      app.updateHistoryKey()
     }
     UserDefaults.standard.set(limits, forKey: "limits")
     worker

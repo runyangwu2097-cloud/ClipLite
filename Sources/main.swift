@@ -24,9 +24,13 @@ let store = Store()
 final class App: NSObject, NSApplicationDelegate {
   let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
   var panel: Panel?
+  var historyItem: NSMenuItem?
+  var shot: CaptureSession?
+  var pins = [NSPanel]()
   lazy var settings = Settings()
   @objc func preferences() { settings.show() }
   @objc func suspend() {
+    shot?.cancel()
     clip.sleeping = true
     panel?.dismiss()
   }
@@ -35,6 +39,7 @@ final class App: NSObject, NSApplicationDelegate {
     clip.sleeping = false
   }
   @objc func sleepNow() {
+    shot?.cancel()
     clip.locked = true
     panel?.dismiss()
   }
@@ -63,7 +68,7 @@ final class App: NSObject, NSApplicationDelegate {
   func applicationDidFinishLaunching(_: Notification) {
     pressure.setEventHandler { [weak self] in
       previews.pressure = self?.pressure.data.contains(.normal) != true
-      if previews.pressure {worker.async {store.releaseMemory()}}
+      if previews.pressure { worker.async { store.releaseMemory() } }
       previews.purge()
     }
     pressure.resume()
@@ -73,18 +78,7 @@ final class App: NSObject, NSApplicationDelegate {
           do { try store.clean() } catch { DispatchQueue.main.async { app.notice("清理失败") } }
         }
       }
-    status.button?.image = NSImage(
-      systemSymbolName: "clipboard", accessibilityDescription: "ClipLite")
-    let menu = NSMenu()
-    status.menu = menu
-    menu.addItem(withTitle: "剪贴板历史", action: #selector(toggle), keyEquivalent: "").target = self
-    for (i, title) in ["暂停采集", "清除未固定项…", "清除全部…"].enumerated() {
-      let item = menu.addItem(withTitle: title, action: #selector(command(_:)), keyEquivalent: "")
-      item
-        .tag = i
-      item.target = self
-    }
-    menu.addItem(withTitle: "设置…", action: #selector(preferences), keyEquivalent: ",").target = self
+    makeMenu()
     DistributedNotificationCenter.default().addObserver(
       self,
       selector: #selector(sleepNow),
@@ -106,14 +100,12 @@ final class App: NSObject, NSApplicationDelegate {
     )
     center.addObserver(
       self, selector: #selector(resume), name: NSWorkspace.didWakeNotification, object: nil)
-    menu.addItem(
-      withTitle: "退出 ClipLite", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     var spec = EventTypeSpec(
       eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
     InstallEventHandler(
       GetApplicationEventTarget(),
-      { _, _, _ in
-        app.toggle()
+      { _, event, _ in
+        app.dispatchKey(event)
         return noErr
       },
       1,
@@ -123,6 +115,7 @@ final class App: NSObject, NSApplicationDelegate {
     )
     clip.reset()
     if !isolated, !register(keys[keyIndex]) { alert("快捷键冲突，请在菜单栏的设置中改键") }
+    updateHistoryKey()
     worker.async {
       do {
         try store.open()
@@ -215,6 +208,7 @@ final class App: NSObject, NSApplicationDelegate {
     if sender.tag == 0 {
       clip.paused.toggle()
       clip.reset()
+      sender.image = menuIcon(clip.paused ? "play.circle" : "pause.circle")
       sender.title = clip.paused ? "恢复采集" : "暂停采集"
       return
     }
