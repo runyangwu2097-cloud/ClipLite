@@ -148,6 +148,11 @@ func run(_ a: [String]) {
     waitUntil({ !clip.busy }) {
       worker.async { answer(try! store.sql("SELECT count(*) FROM items")) }
     }
+  case "clear":
+    app.dropWindow()
+    worker.async {
+      do { try databaseTest(a) } catch {answer("ERROR")}
+    }
   case "scroll":
     guard let p = app.panel
     else {

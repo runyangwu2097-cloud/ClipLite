@@ -145,7 +145,10 @@ final class Store {
 
   func releaseMemory() {
     sqlite3_db_release_memory(db)
-    malloc_zone_pressure_relief(nil, 0)
+    // Wait for the closing window and pending main-queue image callbacks to drain.
+    worker.asyncAfter(deadline: .now() + 1) {
+      malloc_zone_pressure_relief(nil, 0)
+    }
   }
 
   func clean(_ now: Double = Date().timeIntervalSince1970) throws {

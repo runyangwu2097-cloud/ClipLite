@@ -14,7 +14,7 @@ let root =
       .uuidString)
   : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     .appendingPathComponent("ClipLite")
-let worker = DispatchQueue(label: "history")
+let worker = DispatchQueue(label: "history", autoreleaseFrequency: .workItem)
 let store = Store()
 final class App: NSObject, NSApplicationDelegate {
   let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -155,17 +155,21 @@ final class App: NSObject, NSApplicationDelegate {
       panel.dismiss()
       return
     }
+    if shell == nil {
+      shell = Panel(contentRect: NSMakeRect(0,0,560,440), styleMask:[.borderless],backing:.buffered,defer:false)
+    }
     panel = shell
-    shell.present()
+    panel?.present()
   }
 
   // Keep one empty AppKit shell. No query, row or preview survives dismissal.
-  lazy var shell = Panel(
-      contentRect: NSMakeRect(0, 0, 560, 440),
-      styleMask: [.borderless],
-      backing: .buffered,
-      defer: false
-    )
+  private var shell: Panel?
+  func dropWindow() {
+    panel?.dismiss()
+    shell?.close()
+    shell = nil
+    previews.purge()
+  }
 
   let pressure = DispatchSource.makeMemoryPressureSource(
     eventMask: [.warning, .critical, .normal], queue: .main)
@@ -181,9 +185,7 @@ final class App: NSObject, NSApplicationDelegate {
   }
 
   @objc func command(_ sender: NSMenuItem) {
-    if sender
-      .tag == 0
-    {
+    if sender.tag == 0 {
       clip.paused.toggle()
       clip.reset()
       sender.title = clip.paused ? "恢复采集" : "暂停采集"
@@ -208,15 +210,14 @@ final class App: NSObject, NSApplicationDelegate {
           .addButton(withTitle: "取消")
         a.addButton(withTitle: "清除")
         if a.runModal() == .alertSecondButtonReturn {
-          self.panel?.dismiss()
+          self.dropWindow()
           self.clip.reset()
           worker
             .async {
               do {
                 try store.sql("DELETE FROM items" + filter)
                 try store.collect()
-                store
-                  .releaseMemory()
+                store.releaseMemory()
               } catch { DispatchQueue.main.async { self.alert() } }
             }
         }
