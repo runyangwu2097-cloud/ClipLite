@@ -53,35 +53,58 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
     level = .floating
     hasShadow = true
     isOpaque = false
-    backgroundColor =
-      .clear
+    backgroundColor = .clear
     collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
     let box = NSVisualEffectView(frame: NSMakeRect(0, 0, 560, 440))
-    box.material = .popover
+    box.blendingMode = .behindWindow
+    box.material = .menu
     box.state = .active
-    box.wantsLayer = true
-    box.layer?.cornerRadius = 17
-    box
-      .layer?.masksToBounds = true
+    // Mask the compositor's backdrop and window shadow together, without a second layer edge.
+    let mask = NSImage(size: NSSize(width: 43, height: 43), flipped: false) { bounds in
+      NSColor.black.setFill()
+      NSBezierPath(roundedRect: bounds, xRadius: 20, yRadius: 20).fill()
+      return true
+    }
+    mask.capInsets = NSEdgeInsets(top: 21, left: 21, bottom: 21, right: 21)
+    mask.resizingMode = .stretch
+    box.maskImage = mask
     contentView = box
-    search.frame = NSMakeRect(18, 389, 524, 32)
+    let lens = NSImageView(frame: NSMakeRect(21, 396, 21, 21))
+    lens.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)?
+      .withSymbolConfiguration(.init(pointSize: 17, weight: .medium))
+    lens.contentTintColor = .secondaryLabelColor
+    box.addSubview(lens)
+    (search.cell as? NSSearchFieldCell)?.searchButtonCell = nil
+    search.frame = NSMakeRect(50, 390, 492, 29)
     search.controlSize = .large
-    search
-      .font = .systemFont(ofSize: 17)
+    search.font = .systemFont(ofSize: 18)
+    search.isBezeled = false
+    search.isBordered = false
+    search.drawsBackground = false
+    search.focusRingType = .none
+    search.setAccessibilityLabel("搜索剪贴板")
+    let divider = NSBox.separator()
+    divider.frame = NSMakeRect(17, 375, 526, 5)
+    box.addSubview(divider)
     search.placeholderString = "搜索剪贴板"
     search.delegate = self
     box.addSubview(search)
-    scroll.frame = NSMakeRect(8, 40, 544, 336)
+    scroll.frame = NSMakeRect(10, 40, 540, 332)
     scroll.hasVerticalScroller = true
-    scroll
-      .drawsBackground = false
+    scroll.borderType = .noBorder
+    scroll.drawsBackground = false
+    scroll.contentView.drawsBackground = false
+    scroll.scrollerStyle = .overlay
+    scroll.autohidesScrollers = true
     let col = NSTableColumn(identifier: .init("item"))
     col.width = 540
     table.addTableColumn(col)
     table.headerView = nil
     table.rowHeight = 40
     table.backgroundColor = .clear
-    table.style = .inset
+    table.style = .plain
+    table.selectionHighlightStyle = .regular
+    table.intercellSpacing = NSSize(width: 0, height: 1)
     table.delegate = self
     table.dataSource = self
     table.target = self
@@ -93,7 +116,7 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
     empty
       .textColor = .secondaryLabelColor
     box.addSubview(empty)
-    let hint = NSTextField(labelWithString: "↑ ↓ 选择      ↩ 粘贴      ⌘P 固定      ⌘⌫ 删除      ⌘1–9 快选")
+    let hint = NSTextField(labelWithString: "点击复制     ↩ 粘贴     ⌘P 固定     ⌘⌫ 删除     ⌘1–9 快选")
     hint.textColor = .secondaryLabelColor
     hint.frame = NSMakeRect(22, 10, 516, 20)
     box.addSubview(hint)
@@ -121,7 +144,7 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
   }
   func present() {
     target = NSWorkspace.shared.frontmostApplication
-    if arrows.isEmpty {configure()}
+    if arrows.isEmpty { configure() }
     if let f = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) })?
       .visibleFrame
     {
@@ -159,7 +182,7 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
   }
 
   func controlTextDidChange(_: Notification) {
-    guard app.panel === self else {return}
+    guard app.panel === self else { return }
     offset = 0
     reload()
   }
@@ -231,11 +254,11 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
       tv.makeView(withIdentifier: key, owner: self) as? NSTableCellView ?? NSTableCellView()
     if cell.identifier == nil {
       cell.identifier = key
-      let icon = NSImageView(frame: NSMakeRect(6, 5, 32, 30))
+      let icon = NSImageView(frame: NSMakeRect(10, 5, 32, 30))
       cell.addSubview(icon)
       cell.imageView = icon
       let title = NSTextField(labelWithString: "")
-      title.frame = NSMakeRect(50, 9, 360, 22)
+      title.frame = NSMakeRect(52, 9, 366, 22)
       title
         .font = .systemFont(ofSize: 15)
       title.lineBreakMode = .byTruncatingTail
@@ -243,7 +266,7 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
         .addSubview(title)
       cell.textField = title
       let time = NSTextField(labelWithString: "")
-      time.frame = NSMakeRect(418, 10, 82, 19)
+      time.frame = NSMakeRect(427, 10, 94, 19)
       time
         .alignment = .right
       time.textColor = .secondaryLabelColor
@@ -283,13 +306,13 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
     return cell
   }
 
-  @objc func clickRow() { choose(table.clickedRow) }
-  func choose(_ index: Int) {
+  @objc func clickRow() { choose(table.clickedRow, action: .copy) }
+  func choose(_ index: Int, action: Clipboard.Selection = .paste) {
     guard loaded, items.indices.contains(index) else { return }
     let entry = items[index]
     let destination = target
     dismiss()
-    app.clip.paste(entry, target: destination)
+    app.clip.select(entry, action: action, target: destination)
   }
 
   override func sendEvent(_ e: NSEvent) {
@@ -313,6 +336,10 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
     if e.modifierFlags.contains(.command) {
       if let i = Int(e.charactersIgnoringModifiers ?? ""), (1...9).contains(i) {
         choose(i - 1)
+        return
+      }
+      if e.keyCode == 8, (search.currentEditor()?.selectedRange.length ?? 0) == 0 {
+        choose(n, action: .copy)
         return
       }
       if loaded, [35, 51].contains(e.keyCode), items.indices.contains(n) {

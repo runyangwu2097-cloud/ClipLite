@@ -44,7 +44,14 @@ final class Clipboard {
     }
   }
 
-  func paste(_ item: Entry, target: NSRunningApplication?) {
+  enum Selection { case copy, paste }
+  #if TEST
+    var lastSelection: Selection?
+  #endif
+  func select(_ item: Entry, action: Selection, target: NSRunningApplication?) {
+    #if TEST
+      lastSelection = action
+    #endif
     let whenSelected = board.changeCount
     worker.async {
       do {
@@ -65,6 +72,11 @@ final class Clipboard {
           self.reset()
           guard ok else {
             app.notice("写入失败")
+            return
+          }
+          // A click completes with the clipboard write, regardless of accessibility access.
+          if action == .copy {
+            if !isolated { app.notice("已复制") }
             return
           }
           let written = self.seen

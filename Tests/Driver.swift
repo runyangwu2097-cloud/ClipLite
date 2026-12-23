@@ -136,13 +136,31 @@ func run(_ a: [String]) {
   case "normal":
     previews.pressure = false
     answer()
-  case "paste":
+  case "paste", "click":
     let n = b.changeCount
     guard let p = app.panel, p.loaded, !p.items.isEmpty else {
       answer("INTERRUPTED")
       return
     }
-    p.choose(0)
+    if a[0] == "click" {
+      p.displayIfNeeded()
+      let rect = p.table.rect(ofRow: 0)
+      let pos = p.table.convert(NSPoint(x: rect.midX, y: rect.midY), to: nil)
+      func mouse(_ type: NSEvent.EventType) -> NSEvent {
+        NSEvent.mouseEvent(
+          with: type, location: pos, modifierFlags: [],
+          timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: p.windowNumber,
+          context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+      }
+      NSApp.postEvent(mouse(.leftMouseUp), atStart: true)
+      p.sendEvent(mouse(.leftMouseDown))
+    } else {
+      p.choose(0)
+    }
+    guard app.panel == nil, clip.lastSelection == (a[0] == "click" ? .copy : .paste) else {
+      answer("ERROR")
+      return
+    }
     waitUntil({ b.changeCount != n }) {
       clip.poll()
       answer(clip.busy ? "ERROR" : "OK")
