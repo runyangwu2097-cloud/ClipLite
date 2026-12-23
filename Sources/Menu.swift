@@ -23,15 +23,15 @@ extension App {
     updateHistoryKey()
     _ = row("暂停采集", "pause.circle", #selector(command(_:)))
     menu.addItem(.separator())
-    for (index, key) in [kVK_ANSI_S, kVK_ANSI_L].enumerated() {
+    for (index, key) in [kVK_ANSI_A, kVK_ANSI_X].enumerated() {
       let item = row(
         index == 0 ? "截屏" : "滚动长截图", index == 0 ? "viewfinder" : "arrow.up.and.down.square",
-        #selector(capture(_:)), index == 0 ? "s" : "l", [.control, .option])
+        #selector(capture(_:)), index == 0 ? "a" : "x", [.control, .command])
       item.tag = index
       if !isolated {
         var ref: EventHotKeyRef?
         if RegisterEventHotKey(
-          UInt32(key), UInt32(controlKey | optionKey),
+          UInt32(key), UInt32(controlKey | cmdKey),
           EventHotKeyID(signature: 0x5348_4F54, id: UInt32(index)), GetApplicationEventTarget(), 0,
           &ref) != noErr
         {

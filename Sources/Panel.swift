@@ -159,7 +159,7 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
   func present() {
     target = NSWorkspace.shared.frontmostApplication
     if arrows.isEmpty { configure() }
-    backdrop.alphaValue = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency ? 1 : 0.86
+    backdrop.alphaValue = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency ? 1 : 0.95
     if let f = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) })?
       .visibleFrame
     {

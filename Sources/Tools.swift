@@ -31,23 +31,79 @@ func toolButton(
   }
   return b
 }
+// Let a drag start anywhere on the canvas, including over the hint.
+final class CaptureHint: NSStackView {
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  func configure(long: Bool, width: CGFloat) {
+    orientation = .horizontal
+    alignment = .centerY
+    spacing = 8
+    edgeInsets = NSEdgeInsets(top: 10, left: 16, bottom: 10, right: 16)
+    appearance = NSAppearance(named: .darkAqua)
+    wantsLayer = true
+    layer?.backgroundColor = NSColor(white: 0.11, alpha: 0.94).cgColor
+    layer?.cornerRadius = 13
+
+    func label(_ text: String, primary: Bool = false) -> NSTextField {
+      let field = NSTextField(labelWithString: text)
+      field.font = .systemFont(ofSize: 13, weight: primary ? .medium : .regular)
+      field.textColor = primary ? .white : NSColor(white: 0.87, alpha: 1)
+      return field
+    }
+    func divider() {
+      let line = NSBox.separator()
+      line.heightAnchor.constraint(equalToConstant: 16).isActive = true
+      line.widthAnchor.constraint(equalToConstant: 1).isActive = true
+      addArrangedSubview(line)
+    }
+    func shortcut(_ key: String, _ action: String) {
+      let cap = NSStackView(views: [label(key, primary: true)])
+      cap.edgeInsets = NSEdgeInsets(top: 3, left: 5, bottom: 3, right: 5)
+      cap.wantsLayer = true
+      cap.layer?.cornerRadius = 5
+      cap.layer?.backgroundColor = NSColor.white.withAlphaComponent(0.14).cgColor
+      addArrangedSubview(cap)
+      addArrangedSubview(label(action))
+    }
+    let icon = NSImageView()
+    icon.image = NSImage(systemSymbolName: long ? "arrow.up.and.down.square" : "viewfinder",
+                         accessibilityDescription: nil)?
+      .withSymbolConfiguration(.init(pointSize: 16, weight: .medium))
+    icon.contentTintColor = .systemTeal
+    addArrangedSubview(icon)
+    addArrangedSubview(label(long ? "框选滚动区域" : "拖动截屏", primary: true))
+    if width >= 480 {
+      if long {
+        divider()
+        addArrangedSubview(label("避开固定栏和滚动条"))
+      } else {
+        if #available(macOS 14, *) {
+          divider()
+          addArrangedSubview(label("单击截取窗口"))
+        }
+        divider()
+        shortcut("⌘A", "全屏")
+      }
+    }
+    divider()
+    shortcut("Esc", "取消")
+  }
+}
+
 extension Canvas {
   func updateTools() {
     bar.removeFromSuperview()
-    if prompt.superview == nil {
-      prompt.font = .systemFont(ofSize: 14, weight: .medium)
-      prompt.textColor = .white
-      prompt.wantsLayer = true
-      prompt.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.78).cgColor
-      prompt.layer?.cornerRadius = 8
-      prompt.alignment = .center
+    prompt.removeFromSuperview()
+    if selection.isEmpty {
+      prompt = CaptureHint()
+      prompt.configure(long: longMode, width: bounds.width)
       addSubview(prompt)
+      let size = prompt.fittingSize
+      prompt.frame = NSMakeRect(round(bounds.midX - size.width / 2),
+                                bounds.maxY - size.height - 56, size.width, size.height)
+      return
     }
-    prompt.isHidden = !selection.isEmpty
-    prompt.stringValue =
-      longMode ? "  框选滚动区域，避开固定栏与滚动条    Esc 取消  " : "  拖动截屏  ·  单击窗口  ·  ⌘A 全屏  ·  Esc 取消  "
-    prompt.frame = NSMakeRect(bounds.midX - 195, bounds.midY + 105, 390, 31)
-    guard !selection.isEmpty else { return }
     bar = toolStrip()
     func divider() {
       let d = NSBox.separator()

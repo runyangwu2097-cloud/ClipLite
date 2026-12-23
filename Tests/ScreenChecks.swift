@@ -9,6 +9,8 @@ private func require(_ condition: Bool, _ message: String) throws {
 func screenChecks() throws {
   let items = app.status.menu!.items.filter { !$0.isSeparatorItem }
   try require(items.count == 8 && items.allSatisfy { $0.image != nil }, "menu images")
+  try require(items[2].keyEquivalent == "a" && items[3].keyEquivalent == "x"
+    && items[2...3].allSatisfy { $0.keyEquivalentModifierMask == [.command, .control] }, "capture keys")
   let w = 960
   let h = 1600
   let ctx = CGContext(
@@ -46,6 +48,21 @@ func screenChecks() throws {
   p.isReleasedWhenClosed = false
   let c = Canvas(frame: CGRect(x: 0, y: 0, width: 960, height: 640))
   p.contentView = c
+  p.orderFrontRegardless()
+  for long in [true, false] {
+    c.longMode = long
+    c.setPhoto(slice(0))
+    p.displayIfNeeded()
+    let hint = c.prompt
+    try require(c.bounds.contains(hint.frame) && abs(hint.frame.midX - c.bounds.midX) <= 0.5,
+                "hint centered")
+    try require(hint.arrangedSubviews.allSatisfy { abs($0.frame.midY - hint.bounds.midY) <= 1 },
+                "hint alignment")
+    let snap = hint.bitmapImageRepForCachingDisplay(in: hint.bounds)!
+    hint.cacheDisplay(in: hint.bounds, to: snap)
+    try snap.representation(using: .png, properties: [:])!.write(
+      to: root.appendingPathComponent(long ? "long-hint.png" : "hint.png"))
+  }
   c.selection = CGRect(x: 80, y: 120, width: 800, height: 440)
   c.setPhoto(page.cropping(to: CGRect(x: 0, y: 0, width: 960, height: 640))!)
   c.marks = [
@@ -64,6 +81,7 @@ func screenChecks() throws {
   c.cacheDisplay(in: c.bounds, to: rep)
   try rep.representation(using: .png, properties: [:])!.write(
     to: root.appendingPathComponent("canvas.png"))
+  try require(c.prompt.superview == nil, "hint removed")
   try require(c.bar.frame.width > 570 && c.bounds.contains(c.bar.frame), "toolbar")
   try require(c.output()?.width == 800 && c.output()?.height == 440, "output")
   let marked = c.output()!

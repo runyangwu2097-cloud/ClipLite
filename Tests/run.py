@@ -56,6 +56,8 @@ def send(line, expect=None):
 
 def functional():
     send("screen")
+    for name in ("hint.png", "long-hint.png"):
+        (Path(".build") / name).write_bytes((root / name).read_bytes())
     Path(".build/canvas.png").write_bytes((root/"canvas.png").read_bytes())
     send("hotkey")
     send("privacy")

@@ -119,7 +119,7 @@ final class Canvas: NSView {
   var marks = [Stroke](), redo = [Stroke]()
   var longMode = false
   var bar = NSStackView()
-  let prompt = NSTextField(labelWithString: "")
+  var prompt = CaptureHint()
   private var anchor = CGPoint.zero, previous = CGRect.zero, dragging = false, corner: CGPoint?
   private var changing = false
   override var acceptsFirstResponder: Bool { true }
