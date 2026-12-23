@@ -37,7 +37,7 @@ func thumbnail(_ data: Data) throws -> (String, Data) {
   else { throw Failure.invalid }
   CGImageDestinationAddImage(dest, image, nil)
   guard CGImageDestinationFinalize(dest) else { throw Failure.invalid }
-  return ("图片   \(w) × \(h)", result as Data)
+  return ("\(w) × \(h)", result as Data)
 }
 
 final class Previews {

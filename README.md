@@ -8,9 +8,15 @@ The public ZIP is ad hoc signed and has no Developer ID notarization. macOS may 
 
 ClipLite is a lightweight clipboard manager and screenshot tool for Apple Silicon Macs. It lives in the menu bar and keeps your text and images on your Mac. Open history, type to filter, then click a result or press Return to paste it into the previous app.
 
-![ClipLite clipboard history with a pinned link, an image, and text](docs/screenshots/history-light.png)
+![ClipLite clipboard history with a pinned link, an image, and text](docs/screenshots/history-en.png)
 
-ClipLite requires **macOS 13 or later**. The current build targets arm64 and uses Swift, AppKit, SQLite, and system frameworks. The app interface is in Simplified Chinese. See the [performance report](docs/performance-report.md) for the hardware and OS versions tested.
+ClipLite requires **macOS 13 or later**. The current build targets arm64 and uses Swift, AppKit, SQLite, and system frameworks. See the [performance report](docs/performance-report.md) for the hardware and OS versions tested.
+
+## Language
+
+Starting in 1.2.0, ClipLite follows your Mac’s primary language by default. It uses Simplified Chinese for Chinese and English for other languages. Choose **Settings → Language → System Default, 简体中文, or English**. The choice takes effect immediately and is remembered across launches.
+
+The interface language does not affect text recognition. Select **Copy text from image** in the screenshot editor to recognize English, Simplified Chinese, or Traditional Chinese on your Mac and copy the result. ClipLite never scans the whole history for text.
 
 ## Get started
 

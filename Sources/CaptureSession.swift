@@ -48,10 +48,10 @@ final class CaptureSession: NSObject {
 
   private func explainAccess() {
     let alert = NSAlert()
-    alert.messageText = "ClipLite 没有截屏权限"
-    alert.informativeText = "请在「隐私与安全性 → 屏幕与系统录音」中启用当前的 ClipLite，然后退出并重新打开应用。"
-    alert.addButton(withTitle: "打开系统设置")
-    alert.addButton(withTitle: "取消")
+    alert.messageText = L("ClipLite 没有截屏权限")
+    alert.informativeText = L("请在「隐私与安全性 → 屏幕与系统录音」中启用当前的 ClipLite，然后退出并重新打开应用。")
+    alert.addButton(withTitle: L("打开系统设置"))
+    alert.addButton(withTitle: L("取消"))
     if alert.runModal() == .alertFirstButtonReturn { ScreenAccess.openSettings() }
   }
 
@@ -59,14 +59,14 @@ final class CaptureSession: NSObject {
     // Gate retries only after a real denial. A fresh session uses ScreenCaptureKit directly.
     if app.screenAccess.denied && !CGPreflightScreenCaptureAccess() {
       cancel()
-      app.notice("请检查截屏权限")
+      app.notice(L("请检查截屏权限"))
       return
     }
     if #unavailable(macOS 14) {
       if !CGPreflightScreenCaptureAccess() && !CGRequestScreenCaptureAccess() {
         cancel()
         _ = app.screenAccess.recordDenial()
-        app.notice("请检查截屏权限")
+        app.notice(L("请检查截屏权限"))
         return
       }
     }
@@ -92,8 +92,8 @@ final class CaptureSession: NSObject {
         self.cancel()
         switch app.screenAccess.response(to: error) {
         case .explain: self.explainAccess()
-        case .reminder: app.notice("请检查截屏权限")
-        case .failed: app.notice("截屏失败，请重试")
+        case .reminder: app.notice(L("请检查截屏权限"))
+        case .failed: app.notice(L("截屏失败，请重试"))
         }
       }
     }
@@ -138,12 +138,12 @@ final class CaptureSession: NSObject {
   }
   func ask(_ label: String) -> String? {
     let alert = NSAlert()
-    alert.messageText = "添加" + label
+    alert.messageText = L("添加%@", label)
     let field = NSTextField(frame: NSMakeRect(0, 0, 320, 28))
-    field.placeholderString = "输入" + label
+    field.placeholderString = L("输入%@", label)
     alert.accessoryView = field
-    alert.addButton(withTitle: "添加")
-    alert.addButton(withTitle: "取消")
+    alert.addButton(withTitle: L("添加"))
+    alert.addButton(withTitle: L("取消"))
     alert.window.level = .screenSaver
     alert.window.initialFirstResponder = field
     let ok = alert.runModal() == .alertFirstButtonReturn
@@ -164,7 +164,7 @@ final class CaptureSession: NSObject {
       DispatchQueue.main.async { [weak self] in
         guard let self, self.active else { return }
         self.busy = false
-        if success { consume(bytes) } else { self.failure("无法生成 PNG") }
+        if success { consume(bytes) } else { self.failure(L("无法生成 PNG")) }
       }
     }
   }
@@ -181,12 +181,12 @@ final class CaptureSession: NSObject {
       let board = app.clip.board
       board.clearContents()
       guard board.setData(data, forType: .png) else {
-        self.failure("复制失败，请改用存储")
+        self.failure(L("复制失败，请改用存储"))
         return
       }
       self.cancel()
       app.clip.poll()
-      app.notice(data.count > 20_971_520 ? "已复制，超出历史上限" : "截屏已复制")
+      app.notice(data.count > 20_971_520 ? L("已复制，超出历史上限") : L("截屏已复制"))
     }
   }
   func save() {
@@ -209,9 +209,9 @@ final class CaptureSession: NSObject {
           self.busy = false
           if saved {
             self.cancel()
-            app.notice("截屏已保存")
+            app.notice(L("截屏已保存"))
           } else {
-            self.failure("写入失败，请检查文件夹权限和剩余空间")
+            self.failure(L("写入失败，请检查文件夹权限和剩余空间"))
           }
         }
       }
@@ -232,7 +232,7 @@ final class CaptureSession: NSObject {
         guard let self, self.active else { return }
         self.busy = false
         if text.isEmpty {
-          self.failure("没有识别到文字")
+          self.failure(L("没有识别到文字"))
           return
         }
         let board = app.clip.board
@@ -240,9 +240,9 @@ final class CaptureSession: NSObject {
         if board.setString(text, forType: .string) {
           self.cancel()
           app.clip.poll()
-          app.notice("文字已复制")
+          app.notice(L("文字已复制"))
         } else {
-          self.failure("文字复制失败")
+          self.failure(L("文字复制失败"))
         }
       }
     }

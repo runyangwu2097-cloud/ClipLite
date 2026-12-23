@@ -84,9 +84,11 @@ final class App: NSObject, NSApplicationDelegate {
     Timer
       .scheduledTimer(withTimeInterval: 3600, repeats: true) { _ in
         worker.async {
-          do { try store.clean() } catch { DispatchQueue.main.async { app.notice("清理失败") } }
+          do { try store.clean() } catch { DispatchQueue.main.async { app.notice(L("清理失败")) } }
         }
       }
+    NotificationCenter.default.addObserver(self, selector: #selector(localeChanged),
+      name: NSLocale.currentLocaleDidChangeNotification, object: nil)
     makeMenu()
     DistributedNotificationCenter.default().addObserver(
       self,
@@ -123,13 +125,13 @@ final class App: NSObject, NSApplicationDelegate {
       nil
     )
     clip.reset()
-    if !isolated, !register(keys[keyIndex]) { alert("快捷键冲突，请在菜单栏的设置中改键") }
+    if !isolated, !register(keys[keyIndex]) { alert(L("快捷键冲突，请在菜单栏的设置中改键")) }
     updateHistoryKey()
     worker.async {
       do {
         try store.open()
         DispatchQueue.main.async {
-          if store.missing { self.notice("部分图片缺失") }
+          if store.missing { self.notice(L("部分图片缺失")) }
           Timer
             .scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
               self?.clip.poll()
@@ -155,7 +157,7 @@ final class App: NSObject, NSApplicationDelegate {
     }
   }
 
-  func alert(_ message: String = "无法访问历史记录，请检查磁盘与访问权限") {
+  func alert(_ message: String = L("无法访问历史记录，请检查磁盘与访问权限")) {
     if isolated {
       print("ERROR")
       exit(1)
@@ -226,7 +228,7 @@ final class App: NSObject, NSApplicationDelegate {
       clip.paused.toggle()
       clip.reset()
       sender.image = menuIcon(clip.paused ? "play.circle" : "pause.circle")
-      sender.title = clip.paused ? "恢复采集" : "暂停采集"
+      sender.title = clip.paused ? L("恢复采集") : L("暂停采集")
       return
     }
     clip.confirming = true
@@ -243,10 +245,10 @@ final class App: NSObject, NSApplicationDelegate {
       DispatchQueue.main.async {
         defer { self.clip.confirming = false }
         let a = NSAlert()
-        a.messageText = sender.title + " " + count + " 条？"
+        a.messageText = sender.tag == 1 ? L("清除未固定记录（%@ 条）？", count) : L("清除全部记录（%@ 条）？", count)
         a
-          .addButton(withTitle: "取消")
-        a.addButton(withTitle: "清除")
+          .addButton(withTitle: L("取消"))
+        a.addButton(withTitle: L("清除"))
         if a.runModal() == .alertSecondButtonReturn {
           self.dropWindow()
           self.clip.reset()

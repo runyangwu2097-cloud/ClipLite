@@ -129,13 +129,52 @@ func run(_ a: [String]) {
       guard p.loaded, p.table.selectedRow == row else { answer("ERROR"); return }
     }
     answer(p.arrows.map { $0.isEnabled ? "1" : "0" }.joined())
-  case "dark":
-    app.panel?.appearance = NSAppearance(named: .darkAqua)
+  case "light", "dark":
+    app.panel?.appearance = NSAppearance(named: a[0] == "dark" ? .darkAqua : .aqua)
+    answer()
+  case "language":
+    let settings = app.settings
+    let previous = settings.fields.map(\.stringValue)
+    let choice = Language(rawValue: a[1])!
+    let popup = settings.language
+    popup.selectItem(at: Language.allCases.firstIndex(of: choice)!)
+    popup.sendAction(popup.action!, to: popup.target)
+    let english = Language.current == .english
+    let pause = app.status.menu!.items[1]
+    let expected = clip.paused ? (english ? "Resume History" : "恢复采集")
+      : (english ? "Pause History" : "暂停采集")
+    guard settings.fields.map(\.stringValue) == previous,
+          settings.title == (english ? "ClipLite Settings" : "ClipLite 设置"),
+          app.historyItem?.title == (english ? "Clipboard History" : "剪贴板历史"),
+          pause.title == expected, Language.choice == choice else { answer("ERROR"); return }
+    answer(Language.current.rawValue)
+  case "layout":
+    if a[1] == "history" {
+      guard let p = app.panel, p.isVisible else { answer("INTERRUPTED"); return }
+      let hints = p.contentView!.subviews.compactMap { $0 as? NSTextField }
+        .filter { $0.frame.minY < 35 }
+      guard hints.count == 5, hints.allSatisfy({ $0.frame.maxX < p.arrows[0].frame.minX }),
+            p.search.placeholderString == (Language.current == .english ? "Search clipboard" : "搜索剪贴板")
+      else { answer("ERROR"); return }
+    } else {
+      guard app.settings.isVisible else { answer("INTERRUPTED"); return }
+      let settings = app.settings.contentView!
+      for case let control as NSControl in settings.subviews {
+        if !settings.bounds.contains(control.frame) || control.fittingSize.width > control.frame.width + 1 {
+          answer("overflow \(control.className) \(control.frame) \(control.fittingSize.width)")
+          return
+        }
+      }
+    }
+    answer()
+  case "closeSettings":
+    app.settings.close()
     answer()
   case "settings":
     app.preferences()
     answer()
   case "shot":
+    if app.panel == nil && !app.settings.isVisible { answer("INTERRUPTED"); return }
     let view = (app.panel?.contentView ?? app.settings.contentView)!
 
     let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!

@@ -90,11 +90,11 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
     search.isBordered = false
     search.drawsBackground = false
     search.focusRingType = .none
-    search.setAccessibilityLabel("搜索剪贴板")
+    search.setAccessibilityLabel(L("搜索剪贴板"))
     let divider = NSBox.separator()
     divider.frame = NSMakeRect(17, 375, 526, 5)
     box.addSubview(divider)
-    search.placeholderString = "搜索剪贴板"
+    search.placeholderString = L("搜索剪贴板")
     search.delegate = self
     box.addSubview(search)
     scroll.frame = NSMakeRect(10, 40, 540, 332)
@@ -125,7 +125,7 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
       .textColor = .secondaryLabelColor
     box.addSubview(empty)
     var x: CGFloat = 22
-    for (index, text) in ["点击或 ↩ 粘贴", "⌘C 复制", "⌘P 固定", "⌘⌫ 删除", "⌘1–9 快选"].enumerated() {
+    for (index, text) in [L("点击或 ↩ 粘贴"), L("⌘C 复制"), L("⌘P 固定"), L("⌘⌫ 删除"), L("⌘1–9 快选")].enumerated() {
       let hint = NSTextField(labelWithString: text)
       hint.font = .systemFont(ofSize: 12, weight: index == 0 ? .medium : .regular)
       hint.textColor = index == 0 ? .labelColor : .secondaryLabelColor
@@ -135,12 +135,12 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
       x = hint.frame.maxX + 20
     }
     let back = NSButton(
-      image: NSImage(systemSymbolName: "chevron.left", accessibilityDescription: "上一页")!,
+      image: NSImage(systemSymbolName: "chevron.left", accessibilityDescription: L("上一页"))!,
       target: self,
       action: #selector(earlier)
     )
     let next = NSButton(
-      image: NSImage(systemSymbolName: "chevron.right", accessibilityDescription: "下一页")!,
+      image: NSImage(systemSymbolName: "chevron.right", accessibilityDescription: L("下一页"))!,
       target: self,
       action: #selector(later)
     )
@@ -248,7 +248,7 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
         self.arrows[0]
           .isEnabled = o > 0
         self.arrows[1].isEnabled = (rows?.count ?? 0) > Store.pageSize
-        self.empty.stringValue = rows == nil ? "读取失败" : q.isEmpty ? "还没有复制记录" : "没有匹配的记录"
+        self.empty.stringValue = rows == nil ? L("读取失败") : q.isEmpty ? L("还没有复制记录") : L("没有匹配的记录")
         self.empty.isHidden = !self.items.isEmpty
       }
     }
@@ -290,14 +290,17 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
     }
     let item = items[row]
     let link = item.title.hasPrefix("http")
-    cell.textField?.stringValue = item.title
-    if item.pinned, let pin = NSImage(systemSymbolName: "pin.fill", accessibilityDescription: "已固定")
+    // Earlier versions stored a Chinese prefix with the pixel dimensions.
+    let dimensions = item.title.hasPrefix("图片   ") ? String(item.title.dropFirst(5)) : item.title
+    let display = item.kind == "text" ? item.title : L("图片") + "   " + dimensions
+    cell.textField?.stringValue = display
+    if item.pinned, let pin = NSImage(systemSymbolName: "pin.fill", accessibilityDescription: L("已固定"))
     {
       let attachment = NSTextAttachment()
       attachment
         .image = pin
       let label = NSMutableAttributedString(attachment: attachment)
-      label.append(NSAttributedString(string: "  " + item.title))
+      label.append(NSAttributedString(string: "  " + display))
       cell.textField?.attributedStringValue = label
     }
     cell.imageView?.image = NSImage(
@@ -316,8 +319,8 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
     (cell.viewWithTag(8) as? NSTextField)?
       .stringValue =
       age < 60
-      ? "刚刚"
-      : age < 3600 ? "\(age / 60) 分钟前" : age < 86400 ? "\(age / 3600) 小时前" : "\(age / 86400) 天前"
+      ? L("刚刚")
+      : age < 3600 ? L("%d 分钟前", age / 60) : age < 86400 ? L("%d 小时前", age / 3600) : L("%d 天前", age / 86400)
     return cell
   }
 
@@ -372,7 +375,7 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
               try store.sql(query, [id])
               try store.clean()
             } catch {
-              DispatchQueue.main.async { app.notice("操作失败") }
+              DispatchQueue.main.async { app.notice(L("操作失败")) }
             }
           }
         reload()

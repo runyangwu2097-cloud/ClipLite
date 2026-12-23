@@ -13,8 +13,9 @@ extension App {
       _ name: String, _ symbol: String, _ action: Selector, _ key: String = "",
       _ mods: NSEvent.ModifierFlags = .command
     ) -> NSMenuItem {
-      let item = menu.addItem(withTitle: name, action: action, keyEquivalent: key)
+      let item = menu.addItem(withTitle: L(name), action: action, keyEquivalent: key)
       item.keyEquivalentModifierMask = mods
+      item.representedObject = name
       item.target = self
       item.image = menuIcon(symbol)
       return item
@@ -36,7 +37,7 @@ extension App {
           &ref) != noErr
         {
           item.keyEquivalent = ""
-          item.toolTip = "快捷键冲突，请从菜单打开"
+          item.toolTip = L("快捷键冲突，请从菜单打开")
         }
       }
     }

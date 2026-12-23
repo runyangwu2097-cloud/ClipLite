@@ -8,7 +8,7 @@ enum Ink: Int, CaseIterable {
       "highlighter", "checkerboard.rectangle", "textformat", "1.circle", "drop",
     ][rawValue]
   }
-  var name: String { ["调整选区", "矩形", "椭圆", "箭头", "画笔", "高亮", "马赛克", "文字", "序号", "水印"][rawValue] }
+  var name: String { [L("调整选区"), L("矩形"), L("椭圆"), L("箭头"), L("画笔"), L("高亮"), L("马赛克"), L("文字"), L("序号"), L("水印")][rawValue] }
 }
 
 struct Stroke {

@@ -33,44 +33,77 @@ func footprint() -> Double {
 
 final class Settings: NSWindow {
   let fields = (0..<5).map { _ in NSTextField() }
-  let stats = NSTextField(labelWithString: "正在统计…")
+  let stats = NSTextField(labelWithString: L("正在统计…"))
   let pasteStatus = NSTextField(labelWithString: "")
   let shortcut = NSPopUpButton()
+  let language = NSPopUpButton()
+  private var captions = [(NSControl, String)]()
   var refreshTimer: Timer?
   init() {
     super.init(
-      contentRect: NSMakeRect(0, 0, 434, 454),
+      contentRect: NSMakeRect(0, 0, 484, 490),
       styleMask: [.titled, .closable],
       backing: .buffered,
       defer: false
     )
     isReleasedWhenClosed = false
-    title = "ClipLite 设置"
     center()
-    func add(_ v: NSView, _ x: Int, _ y: Int, _ width: Int) {
+    func add(_ v: NSControl, _ x: Int, _ y: Int, _ width: Int, _ key: String? = nil) {
       v.frame = NSMakeRect(CGFloat(x), CGFloat(y), CGFloat(width), 28)
       contentView?.addSubview(v)
+      if let key { captions.append((v, key)) }
     }
-    add(NSTextField(labelWithString: "唤起历史"), 26, 396, 110)
+    func label(_ key: String, _ y: Int) {
+      add(NSTextField(labelWithString: ""), 26, y, 162, key)
+    }
+    func button(_ key: String, _ action: Selector, _ x: Int, _ y: Int, _ width: Int) {
+      add(NSButton(title: "", target: self, action: action), x, y, width, key)
+    }
+    label("界面语言", 434)
+    language.addItems(withTitles: [L("跟随系统"), "简体中文", "English"])
+    language.target = self
+    language.action = #selector(changeLanguage)
+    add(language, 188, 438, 162)
+    label("唤起历史", 395)
     shortcut.addItems(withTitles: letters.map { "⌘ ⇧ " + $0 })
     shortcut.selectItem(at: keyIndex)
-    add(shortcut, 152, 400, 100)
-    let login = NSButton(checkboxWithTitle: "登录时启动", target: self, action: #selector(start(_:)))
+    add(shortcut, 188, 399, 116)
+    let login = NSButton(checkboxWithTitle: "", target: self, action: #selector(start(_:)))
     login.state = SMAppService.mainApp.status == .enabled ? .on : .off
-    add(login, 282, 400, 130)
+    add(login, 322, 399, 144, "登录时启动")
     let limits = UserDefaults.standard.array(forKey: "limits") as? [Int] ?? defaults
-    for (i, label) in ["文本上限（条）", "图片上限（条）", "文本保留（天）", "图片保留（天）", "总预算（MiB）"].enumerated() {
-      add(NSTextField(labelWithString: label), 26, 347 - i * 39, 145)
+    let keys = ["文本上限（条）", "图片上限（条）", "文本保留（天）", "图片保留（天）", "总预算（MiB）"]
+    for (i, key) in keys.enumerated() {
+      label(key, 347 - i * 39)
       fields[i].integerValue = limits[i]
-      add(fields[i], 180, 352 - i * 39, 105)
+      add(fields[i], 190, 352 - i * 39, 112)
     }
-    add(NSButton(title: "应用更改", target: self, action: #selector(save)), 304, 194, 106)
-    add(NSBox.separator(), 24, 150, 386)
-    add(stats, 26, 118, 390)
-    add(NSButton(title: "释放缓存", target: self, action: #selector(purge)), 24, 80, 115)
-    add(NSButton(title: "辅助功能设置", target: self, action: #selector(access)), 148, 80, 125)
-    add(NSButton(title: "截屏权限设置", target: self, action: #selector(screenSettings)), 282, 80, 128)
-    add(pasteStatus, 26, 31, 390)
+    button("应用更改", #selector(save), 320, 194, 140)
+    let separator = NSBox.separator()
+    separator.frame = NSMakeRect(24, 161, 436, 1)
+    contentView?.addSubview(separator)
+    add(stats, 26, 118, 436)
+    button("释放缓存", #selector(purge), 22, 80, 125)
+    button("辅助功能设置", #selector(access), 153, 80, 136)
+    button("截屏权限设置", #selector(screenSettings), 295, 80, 167)
+    add(pasteStatus, 26, 31, 436)
+    updateLabels()
+  }
+
+  @objc func changeLanguage() {
+    Language.select(Language.allCases[language.indexOfSelectedItem])
+  }
+
+  func updateLabels() {
+    title = L("ClipLite 设置")
+    language.item(at: 0)?.title = L("跟随系统")
+    language.selectItem(at: Language.allCases.firstIndex(of: Language.choice) ?? 0)
+    for (control, key) in captions {
+      if let button = control as? NSButton { button.title = L(key) }
+      else { control.stringValue = L(key) }
+    }
+    stats.stringValue = L("正在统计…")
+    refresh()
   }
 
   @objc private func screenSettings() { ScreenAccess.openSettings() }
@@ -92,8 +125,8 @@ final class Settings: NSWindow {
   func refresh() {
     guard isVisible else { return }
     pasteStatus.stringValue = AXIsProcessTrusted()
-      ? "自动粘贴已授权，单击或按回车粘贴。"
-      : "自动粘贴未授权，请在辅助功能设置中开启 ClipLite。"
+      ? L("自动粘贴已授权，单击或按回车粘贴。")
+      : L("自动粘贴未授权，请在辅助功能设置中开启 ClipLite。")
     worker.async {
       let count = (try? store.sql("SELECT count(*) FROM items")) ?? "—"
       var bytes = 0
@@ -104,14 +137,14 @@ final class Settings: NSWindow {
           bytes += (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         }
       }
-      let label =
-        count
-        + String(
-          format: " 条    文件 %.2f MiB    内存 %.1f MiB",
-          Double(bytes) / 1_048_576,
-          footprint()
-        )
-      DispatchQueue.main.async { self.stats.stringValue = label }
+      let disk = Double(bytes) / 1_048_576
+      let memory = footprint()
+      DispatchQueue.main.async {
+        let format = FloatingPointFormatStyle<Double>.number.locale(Language.locale)
+        self.stats.stringValue = L("记录 %@    文件 %@ MiB    内存 %@ MiB", count,
+          disk.formatted(format.precision(.fractionLength(2))),
+          memory.formatted(format.precision(.fractionLength(1))))
+      }
     }
   }
 
@@ -120,22 +153,22 @@ final class Settings: NSWindow {
     let i = shortcut.indexOfSelectedItem
     guard limits.allSatisfy({ (1...1_000_000).contains($0) })
     else {
-      app.alert("请输入 1 至 1000000 的整数")
+      app.alert(L("请输入 1 至 1000000 的整数"))
       return
     }
     let old = UserDefaults.standard.array(forKey: "limits") as? [Int] ?? defaults
     if zip(limits, old).contains(where: { $0.0 < $0.1 }) {
       let alert = NSAlert()
-      alert.messageText = "降低限制可能永久删除未固定记录。继续吗？"
-      alert.addButton(withTitle: "取消")
-      alert.addButton(withTitle: "继续")
+      alert.messageText = L("降低限制可能永久删除未固定记录。继续吗？")
+      alert.addButton(withTitle: L("取消"))
+      alert.addButton(withTitle: L("继续"))
       if alert.runModal() != .alertSecondButtonReturn { return }
     }
     if i != keyIndex || app.hot == nil {
       guard app.register(keys[i])
       else {
         shortcut.selectItem(at: keyIndex)
-        app.alert("快捷键已被占用，请选择其他组合")
+        app.alert(L("快捷键已被占用，请选择其他组合"))
         return
       }
       UserDefaults.standard.set(i, forKey: "shortcut")
@@ -147,7 +180,7 @@ final class Settings: NSWindow {
         store
           .limits = limits
         do { try store.clean() } catch {
-          DispatchQueue.main.async { app.alert("清理失败，请检查磁盘") }
+          DispatchQueue.main.async { app.alert(L("清理失败，请检查磁盘")) }
         }
       }
     refresh()
@@ -180,7 +213,7 @@ final class Settings: NSWindow {
     } catch {
       sender.state = SMAppService.mainApp.status == .enabled ? .on : .off
       app
-        .alert("请将应用移入「应用程序」，并检查系统登录项设置")
+        .alert(L("请将应用移入「应用程序」，并检查系统登录项设置"))
     }
   }
 }

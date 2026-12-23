@@ -91,6 +91,12 @@ def compile_archive(tmp, signer):
     (contents / "MacOS").mkdir(parents=True)
     (contents / "Resources").mkdir()
     shutil.copyfile("Info.plist", contents / "Info.plist")
+    for language in ("en", "zh-Hans"):
+        directory = language + ".lproj"
+        strings = Path("Resources") / directory / "Localizable.strings"
+        run("plutil", "-lint", strings)
+        (contents / "Resources" / directory).mkdir()
+        shutil.copyfile(strings, contents / "Resources" / directory / strings.name)
     icons = tmp / "App.iconset"
     icons.mkdir()
     run("swift", "scripts/Icon.swift", icons)

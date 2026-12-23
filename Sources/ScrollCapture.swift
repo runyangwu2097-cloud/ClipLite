@@ -7,7 +7,7 @@ extension CaptureSession {
       canvas.marks.isEmpty
     else { return }
     guard first.height >= 80, first.width >= 48, first.width <= 33_000_000 / first.height else {
-      failure("选区太小或太大，请重新框选滚动内容")
+      failure(L("选区太小或太大，请重新框选滚动内容"))
       return
     }
     busy = true
@@ -17,7 +17,7 @@ extension CaptureSession {
         guard let self, self.active else { return }
         self.busy = false
         guard let builder else {
-          self.failure("无法初始化长截图")
+          self.failure(L("无法初始化长截图"))
           return
         }
         self.scrolling = builder
@@ -28,6 +28,39 @@ extension CaptureSession {
       }
     }
   }
+  func scrollToolbar() -> NSStackView {
+    let bar = toolStrip()
+    state.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+    if state.constraints.isEmpty { state.widthAnchor.constraint(equalToConstant: 270).isActive = true }
+    state.textColor = .white
+    state.stringValue = L("在选区内缓慢向下滚动")
+    bar.addArrangedSubview(state)
+    let auto = NSButton(title: L("自动滚动"), target: self, action: #selector(toggleAuto))
+    autoButton = auto
+    bar.addArrangedSubview(auto)
+    bar.addArrangedSubview(NSButton(title: L("取消"), target: self, action: #selector(cancelScroll)))
+    bar.addArrangedSubview(NSButton(title: L("完成"), target: self, action: #selector(done)))
+    auto.widthAnchor.constraint(equalToConstant: 110).isActive = true
+    return bar
+  }
+
+  func refreshCaptureLanguage() {
+    guard let panel = controls, let bar = panel.contentView as? NSStackView else {
+      canvas.updateTools()
+      return
+    }
+    state.stringValue = L("在选区内缓慢向下滚动")
+    for case let button as NSButton in bar.arrangedSubviews {
+      switch button.action {
+      case #selector(toggleAuto): button.title = automatic ? L("暂停滚动") : L("自动滚动")
+      case #selector(cancelScroll): button.title = L("取消")
+      case #selector(done): button.title = L("完成")
+      default: break
+      }
+    }
+    panel.setContentSize(bar.fittingSize)
+  }
+
   func displayControls(_ src: ScreenSource) {
     let mask = NSPanel(
       contentRect: src.screen.frame, styleMask: [.borderless, .nonactivatingPanel],
@@ -47,17 +80,7 @@ extension CaptureSession {
     mask.orderFrontRegardless()
     border = mask
     self.guide = guide
-    let bar = toolStrip()
-    state.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
-    state.widthAnchor.constraint(equalToConstant: 245).isActive = true
-    state.textColor = .white
-    state.stringValue = "在选区内缓慢向下滚动"
-    bar.addArrangedSubview(state)
-    let auto = NSButton(title: "自动滚动", target: self, action: #selector(toggleAuto))
-    autoButton = auto
-    bar.addArrangedSubview(auto)
-    bar.addArrangedSubview(NSButton(title: "取消", target: self, action: #selector(cancelScroll)))
-    bar.addArrangedSubview(NSButton(title: "完成", target: self, action: #selector(done)))
+    let bar = scrollToolbar()
     let s = bar.fittingSize
     let f = src.screen.visibleFrame
     let area = canvas.selection.offsetBy(dx: src.screen.frame.minX, dy: src.screen.frame.minY)
@@ -88,12 +111,12 @@ extension CaptureSession {
   }
   @objc func toggleAuto() {
     if !automatic && !AXIsProcessTrusted() {
-      state.stringValue = "自动滚动需辅助功能权限，可手动滚动"
+      state.stringValue = L("自动滚动需辅助功能权限，可手动滚动")
       return
     }
     automatic.toggle()
     still = 0
-    autoButton?.title = automatic ? "暂停滚动" : "自动滚动"
+    autoButton?.title = automatic ? L("暂停滚动") : L("自动滚动")
   }
   @objc func cancelScroll() { cancel() }
   func endTracking() {
@@ -119,8 +142,8 @@ extension CaptureSession {
       NSWorkspace.shared.frontmostApplication != target
     {
       automatic = false
-      autoButton?.title = "自动滚动"
-      state.stringValue = "已暂停，请返回原窗口或点完成"
+      autoButton?.title = L("自动滚动")
+      state.stringValue = L("已暂停，请返回原窗口或点完成")
       return
     }
     if automatic {
@@ -135,8 +158,8 @@ extension CaptureSession {
         event.postToPid(target.processIdentifier)
       } else {
         automatic = false
-        autoButton?.title = "自动滚动"
-        state.stringValue = "无法自动滚动，请手动操作"
+        autoButton?.title = L("自动滚动")
+        state.stringValue = L("无法自动滚动，请手动操作")
       }
     }
     inFlight = true
@@ -159,7 +182,7 @@ extension CaptureSession {
       } catch {
         self.inFlight = false
         self.timer?.invalidate()
-        self.state.stringValue = "截屏中断，可保留已拼接部分"
+        self.state.stringValue = L("截屏中断，可保留已拼接部分")
         if self.finishRequested { self.finish() }
       }
     }
@@ -181,12 +204,12 @@ extension CaptureSession {
         switch result {
         case .added:
           self.still = 0
-          self.state.stringValue = "已拼接  \(frame.width) × \(height) px"
+          self.state.stringValue = L("已拼接  %d × %d px", frame.width, height)
         case .same:
           self.still += 1
           if self.automatic && self.still >= 4 {
             self.toggleAuto()
-            self.state.stringValue = "画面未变化，可点完成"
+            self.state.stringValue = L("画面未变化，可点完成")
           }
           if self.still > 240 {
             self.done()
@@ -194,13 +217,13 @@ extension CaptureSession {
           }
         case .unmatched:
           if self.automatic { self.toggleAuto() }
-          self.state.stringValue = "未匹配，请向上回滚一小段"
+          self.state.stringValue = L("未匹配，请向上回滚一小段")
         case .limit:
           self.finish()
-          app.notice("已达到长图上限")
+          app.notice(L("已达到长图上限"))
           return
         case nil:
-          self.state.stringValue = "画面尺寸变化，请完成或取消"
+          self.state.stringValue = L("画面尺寸变化，请完成或取消")
           self.timer?.invalidate()
         }
       }
@@ -230,7 +253,7 @@ extension CaptureSession {
         self.inFlight = false
         guard let result else {
           self.cancel()
-          app.alert("长图生成失败")
+          app.alert(L("长图生成失败"))
           return
         }
         self.canvas.setPhoto(result, editor: true)

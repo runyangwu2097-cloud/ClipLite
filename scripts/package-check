@@ -7,6 +7,9 @@ ditto -x -k "$archive" "$folder"
 app="$folder/ClipLite.app"
 codesign --verify --deep --strict "$app"
 plutil -lint "$app/Contents/Info.plist"
+for locale in en zh-Hans; do
+  plutil -lint "$app/Contents/Resources/$locale.lproj/Localizable.strings"
+done
 test "$(lipo -archs "$app/Contents/MacOS/ClipLite")" = arm64
 unzip -l "$archive"
 if unzip -Z1 "$archive" | grep -Ei 'dSYM|Tests|fixture|\.swift|\.sqlite|__MACOSX'; then exit 1; fi

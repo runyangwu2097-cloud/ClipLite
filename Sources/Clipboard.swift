@@ -34,7 +34,7 @@ final class Clipboard {
     worker.async {
       autoreleasepool {
         do { try store.record(data, kind: kind) } catch {
-          DispatchQueue.main.async { app.notice("未保存，检查大小或磁盘") }
+          DispatchQueue.main.async { app.notice(L("未保存，检查大小或磁盘")) }
         }
       }
       DispatchQueue.main.async {
@@ -59,7 +59,7 @@ final class Clipboard {
         guard !text.isEmpty else { throw Failure.invalid }
         DispatchQueue.main.async {
           guard !self.locked, !self.sleeping, self.board.changeCount == whenSelected else {
-            app.notice("剪贴板已变化，取消写入")
+            app.notice(L("剪贴板已变化，取消写入"))
             return
           }
           self.board.clearContents()
@@ -71,23 +71,23 @@ final class Clipboard {
             ) : self.board.setData(text, forType: .init(item.kind))
           self.reset()
           guard ok else {
-            app.notice("写入失败")
+            app.notice(L("写入失败"))
             return
           }
           // Explicit copy never sends a paste event.
           if action == .copy {
-            if !isolated { app.notice("已复制") }
+            if !isolated { app.notice(L("已复制")) }
             return
           }
           let written = self.seen
           guard !isolated else { return }
           guard let target, target != .current else {
-            app.notice("已复制，请按 ⌘V")
+            app.notice(L("已复制，请按 ⌘V"))
             return
           }
           self.pasteWhenReady(target, written: written, deadline: .now() + 0.6)
         }
-      } catch { DispatchQueue.main.async { app.notice("原记录不可读") } }
+      } catch { DispatchQueue.main.async { app.notice(L("原记录不可读")) } }
     }
   }
 
@@ -96,13 +96,13 @@ final class Clipboard {
       guard !self.locked, !self.sleeping, self.board.changeCount == written,
             app.panel == nil, app.shot == nil else { return }
       guard AXIsProcessTrusted() else {
-        app.notice("已复制，请开启辅助功能权限")
+        app.notice(L("已复制，请开启辅助功能权限"))
         return
       }
       let front = NSWorkspace.shared.frontmostApplication
       guard !target.isTerminated, DispatchTime.now() < deadline,
             front == nil || front == .current || front == target else {
-        app.notice("焦点已变化，请按 ⌘V")
+        app.notice(L("焦点已变化，请按 ⌘V"))
         return
       }
       guard target.isActive, front == target else {
@@ -111,7 +111,7 @@ final class Clipboard {
       }
       guard let down = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: true),
             let up = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: false) else {
-        app.notice("已复制，请按 ⌘V")
+        app.notice(L("已复制，请按 ⌘V"))
         return
       }
       for event in [down, up] {

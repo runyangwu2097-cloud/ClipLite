@@ -72,22 +72,22 @@ final class CaptureHint: NSStackView {
       .withSymbolConfiguration(.init(pointSize: 16, weight: .medium))
     icon.contentTintColor = .systemTeal
     addArrangedSubview(icon)
-    addArrangedSubview(label(long ? "框选滚动区域" : "拖动截屏", primary: true))
-    if width >= 480 {
+    addArrangedSubview(label(long ? L("框选滚动区域") : L("拖动截屏"), primary: true))
+    if width >= 520 {
       if long {
         divider()
-        addArrangedSubview(label("避开固定栏和滚动条"))
+        addArrangedSubview(label(L("避开固定栏和滚动条")))
       } else {
         if #available(macOS 14, *) {
           divider()
-          addArrangedSubview(label("单击截取窗口"))
+          addArrangedSubview(label(L("单击截取窗口")))
         }
         divider()
-        shortcut("⌘A", "全屏")
+        shortcut("⌘A", L("全屏"))
       }
     }
     divider()
-    shortcut("Esc", "取消")
+    shortcut("Esc", L("取消"))
   }
 }
 
@@ -116,15 +116,15 @@ extension Canvas {
       b.tag = kind.rawValue
       if kind == .move {
         b.isEnabled = marks.isEmpty
-        b.toolTip = marks.isEmpty ? "移动或缩放选区" : "撤销标注后可调整选区"
+        b.toolTip = marks.isEmpty ? L("移动或缩放选区") : L("撤销标注后可调整选区")
       }
       bar.addArrangedSubview(b)
     }
-    let color = toolButton("circle.fill", "切换标注颜色", self, #selector(changeColor))
+    let color = toolButton("circle.fill", L("切换标注颜色"), self, #selector(changeColor))
     color.contentTintColor = ink
     bar.addArrangedSubview(color)
-    let line = toolButton("lineweight", "切换粗细", self, #selector(changeWidth))
-    line.toolTip = "线宽 \(Int(weight)) · 点击切换"
+    let line = toolButton("lineweight", L("切换粗细"), self, #selector(changeWidth))
+    line.toolTip = L("线宽 %d · 点击切换", Int(weight))
     bar.addArrangedSubview(line)
     divider()
     func add(_ name: String, _ title: String, _ command: Int, _ enabled: Bool = true) {
@@ -133,15 +133,15 @@ extension Canvas {
       button.isEnabled = enabled
       bar.addArrangedSubview(button)
     }
-    add("arrow.uturn.backward", "撤销 ⌘Z", 0, !marks.isEmpty)
-    add("arrow.uturn.forward", "重做 ⇧⌘Z", 1, !redo.isEmpty)
-    if !longEditor { add("arrow.up.and.down.square", "滚动长截图（先完成滚动再标注）", 2, marks.isEmpty) }
-    add("text.viewfinder", "提取文字", 3)
-    add("pin", "贴到桌面", 4)
-    add("square.and.arrow.down", "存储 PNG ⌘S", 5)
+    add("arrow.uturn.backward", L("撤销 ⌘Z"), 0, !marks.isEmpty)
+    add("arrow.uturn.forward", L("重做 ⇧⌘Z"), 1, !redo.isEmpty)
+    if !longEditor { add("arrow.up.and.down.square", L("滚动长截图（先完成滚动再标注）"), 2, marks.isEmpty) }
+    add("text.viewfinder", L("提取文字"), 3)
+    add("pin", L("贴到桌面"), 4)
+    add("square.and.arrow.down", L("存储 PNG ⌘S"), 5)
     divider()
-    add("xmark", "取消 Esc", 6)
-    add("checkmark", "复制并完成 ↩", 7)
+    add("xmark", L("取消 Esc"), 6)
+    add("checkmark", L("复制并完成 ↩"), 7)
     addSubview(bar)
     let size = bar.fittingSize
     let x = min(bounds.width - size.width - 10, max(10, selection.maxX - size.width))

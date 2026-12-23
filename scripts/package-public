@@ -17,7 +17,8 @@ with tempfile.TemporaryDirectory() as folder:
         raise SystemExit("Refusing to publish a certificate-signed app")
     allowed = {
         "ClipLite.app/Contents/" + name for name in
-        ("Info.plist", "Resources/ClipLite.icns", "MacOS/ClipLite", "_CodeSignature/CodeResources")
+        ("Info.plist", "Resources/ClipLite.icns", "MacOS/ClipLite", "_CodeSignature/CodeResources",
+         "Resources/en.lproj/Localizable.strings", "Resources/zh-Hans.lproj/Localizable.strings")
     }
     with zipfile.ZipFile(archive) as z:
         if {f.filename for f in z.infolist() if not f.is_dir()} != allowed:

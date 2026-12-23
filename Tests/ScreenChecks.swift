@@ -8,6 +8,10 @@ private func require(_ condition: Bool, _ message: String) throws {
   }
 }
 func screenChecks() throws {
+  try require(Language.resolve(.system, preferred: ["zh-Hans-CN"]) == .chinese, "system Chinese")
+  try require(Language.resolve(.system, preferred: ["fr-FR", "zh-Hans"]) == .english, "fallback")
+  try require(Language.resolve(.english, preferred: ["zh-CN"]) == .english, "manual override")
+  try require(Language.resolve(.chinese, preferred: ["en-US"]) == .chinese, "manual Chinese")
   var access = ScreenAccess()
   let refusal = NSError(domain: SCStreamError.errorDomain, code: SCStreamError.Code.userDeclined.rawValue)
   try require(access.response(to: CaptureFailure.unavailable) == .failed && !access.denied, "display missing")
@@ -18,6 +22,14 @@ func screenChecks() throws {
   try require(items.count == 8 && items.allSatisfy { $0.image != nil }, "menu images")
   try require(items[2].keyEquivalent == "a" && items[3].keyEquivalent == "x"
     && items[2...3].allSatisfy { $0.keyEquivalentModifierMask == [.command, .control] }, "capture keys")
+  let session = CaptureSession()
+  let strip = session.scrollToolbar()
+  try require(strip.fittingSize.width < 640, "scroll toolbar")
+  for key in ["自动滚动需辅助功能权限，可手动滚动", "已暂停，请返回原窗口或点完成",
+              "画面未变化，可点完成", "画面尺寸变化，请完成或取消", "无法自动滚动，请手动操作"] {
+    session.state.stringValue = L(key)
+    try require(session.state.intrinsicContentSize.width <= 270, "scroll status " + key)
+  }
   let w = 960
   let h = 1600
   let ctx = CGContext(
