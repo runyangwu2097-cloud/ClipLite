@@ -59,3 +59,5 @@ scripts/package-check
 [MIT 许可证](LICENSE)
 
 运行 `scripts/results` 可汇总 docs/results 下已完成的轮次。也可指定日志文件，例如 `scripts/results .build/short.log`。表中峰值为主进程与解码进程的历史峰值之和，表示上界。对比稳定值时也要查看日志里每组 30 次采样的实际跨度。
+
+也可用 `scripts/soak start` 在当前桌面会话后台启动 P07，`scripts/soak status` 查看状态，`scripts/soak stop` 停止。使用独立测试账户以免影响日常输入。它会每小时短暂激活测试浮窗 10 次，日志保存在 `.build/soak/run.log`，不修改睡眠、锁屏或登录设置，不会自动重启。应用退出、电脑休眠、锁屏或切换前台可能中断测试，必须检查逐小时日志和起止时间后再判断结果。

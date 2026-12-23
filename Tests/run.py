@@ -1,4 +1,5 @@
 import os, sys, re, time, zlib, struct, tempfile, subprocess, statistics, select, sqlite3
+import signal
 from pathlib import Path
 from contextlib import contextmanager
 
@@ -344,6 +345,11 @@ def run(case):
     print(case, "B S delta", b, s, s - b)
 
 
+def terminate(_signal, _frame):
+    raise SystemExit("Stopped by operator")
+
+
+signal.signal(signal.SIGTERM, terminate)
 fast = "--diagnostic" in sys.argv
 for case in [v for v in sys.argv[1:] if v.startswith("P")] or ["functional"]:
     if case == "P09":

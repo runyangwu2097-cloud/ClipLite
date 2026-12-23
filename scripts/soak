@@ -1,0 +1,36 @@
+#!/bin/bash
+# Launch the isolated 72-hour test once in this logged-in desktop session.
+set -eu
+cd "$(dirname "$0")/.."
+mkdir -p .build/soak
+pidfile=.build/soak/controller.pid
+log=.build/soak/run.log
+running() {
+    test -s "$pidfile" || return 1
+    pid=$(cat "$pidfile")
+    [[ "$pid" =~ ^[0-9]+$ ]] || return 1
+    ps -p "$pid" -o command= | grep -q 'Tests/run.py P07$'
+}
+case "${1:-status}" in
+    start)
+        if running; then echo "Already running: $pid"; exit 1; fi
+        swiftc -target arm64-apple-macosx13.0 -O -whole-module-optimization -D TEST Sources/*.swift Tests/*.swift -o .build/soak/ClipLiteSoak
+        if test -f "$log"; then mv "$log" ".build/soak/run-$(date +%s).log"; fi
+        CLIP_RUNNER=.build/soak/ClipLiteSoak nohup python3 -u Tests/run.py P07 </dev/null >"$log" 2>&1 &
+        echo "$!" >"$pidfile"
+        echo "Started P07; see scripts/soak status"
+        ;;
+    stop)
+        if running; then
+            kill -TERM "$pid"
+            echo "Stop requested"
+        else
+            echo "No active run"
+        fi
+        ;;
+    status)
+        if running; then echo "Running P07 ($pid)"; else echo "Inactive"; fi
+        if test -f "$log"; then tail -12 "$log"; fi
+        ;;
+    *) echo "Usage: scripts/soak [start|status|stop]" >&2; exit 2;;
+esac
