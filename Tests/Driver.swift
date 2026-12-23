@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import SQLite3
 
 func answer(_ s: String = "OK") {
@@ -28,6 +29,44 @@ func run(_ a: [String]) {
   let clip = app.clip
   let b = clip.board
   switch a[0] {
+  case "hotkey":
+    // Use an uncommon combination only for the synchronous conflict check.
+    guard app.register(kVK_F19), let first = app.hot else {
+      answer("ERROR")
+      return
+    }
+    let rejected = !app.register(kVK_F19)
+    let intact = app.hot == first
+    if let active = app.hot { UnregisterEventHotKey(active) }
+    app.hot = nil
+    answer(rejected && intact ? "OK" : "ERROR")
+  case "navigation":
+    guard let p = app.panel else {
+      answer("ERROR")
+      return
+    }
+    let count = b.changeCount
+    func press(_ code: UInt16, _ characters: String, _ flags: NSEvent.ModifierFlags = []) {
+      let event = NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: flags,
+        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: p.windowNumber, context: nil,
+        characters: characters, charactersIgnoringModifiers: characters, isARepeat: false,
+        keyCode: code)!
+      p.sendEvent(event)
+    }
+    press(125, "")
+    let moved = p.table.selectedRow == 1
+    press(126, "")
+    press(25, "9", .command)
+    let stayed = p.table.selectedRow == 0 && p.isVisible
+    press(53, "")
+    answer(moved && stayed && !p.isVisible && b.changeCount == count ? "OK" : "ERROR")
+  case "sleep":
+    app.suspend()
+    answer()
+  case "wake":
+    app.resume()
+    answer()
   case "quit":
     b.releaseGlobally()
     exit(0)
@@ -88,6 +127,31 @@ func run(_ a: [String]) {
       clip.poll()
       answer(clip.busy ? "ERROR" : "OK")
     }
+  case "privacy":
+    for marker in [
+      "org.nspasteboard.TransientType", "com.agilebits.onepassword",
+      "org.nspasteboard.ConcealedType",
+    ] {
+      b.clearContents()
+      b.setData(Data(), forType: .init(marker))
+      b.setString("synthetic", forType: .string)
+      clip.poll()
+      if clip.busy {
+        answer("ERROR")
+        return
+      }
+    }
+    b.clearContents()
+    b.setString("", forType: .string)
+    clip.poll()
+    if clip.busy {
+      answer("ERROR")
+      return
+    }
+    b.clearContents()
+    b.setData(Data([1]), forType: .init("test.unsupported"))
+    clip.poll()
+    answer(clip.busy ? "ERROR" : "OK")
   case "verifyText":
     let editor = NSTextView()
     editor.isRichText = false
@@ -151,7 +215,7 @@ func run(_ a: [String]) {
   case "clear":
     app.dropWindow()
     worker.async {
-      do { try databaseTest(a) } catch {answer("ERROR")}
+      do { try databaseTest(a) } catch { answer("ERROR") }
     }
   case "scroll":
     guard let p = app.panel
@@ -226,6 +290,19 @@ func databaseTest(_ a: [String]) throws {
     try store.recover()
     try check(!FileManager.default.fileExists(atPath: file("99999").path))
     store.limits = defaults
+    try store.record(Data("a_b%!".utf8), now: 1000)
+    try check(store.page("_b%!").count == 1)
+    try store.sql("UPDATE items SET pin=1")
+    try store.record(Data("a_b%!".utf8), now: 1001)
+    try check(store.page().first?.pinned == true)
+    try store.sql("DELETE FROM items")
+    try store.sql("PRAGMA query_only=ON")
+    do {
+      try store.record(Data("fail".utf8))
+      throw Failure.invalid
+    } catch Failure.disk {}
+    try store.sql("PRAGMA query_only=OFF")
+    try check(store.page().isEmpty)
   default: throw Failure.invalid
   }
   answer()

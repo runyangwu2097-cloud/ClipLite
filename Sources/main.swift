@@ -1,6 +1,11 @@
 import AppKit
 import Carbon
 
+if CommandLine.arguments.dropFirst().first == "--decode-stream" {
+  decodeStream()
+  exit(0)
+}
+
 #if TEST
   let isolated = true
 #else
@@ -58,6 +63,7 @@ final class App: NSObject, NSApplicationDelegate {
   func applicationDidFinishLaunching(_: Notification) {
     pressure.setEventHandler { [weak self] in
       previews.pressure = self?.pressure.data.contains(.normal) != true
+      if previews.pressure {worker.async {store.releaseMemory()}}
       previews.purge()
     }
     pressure.resume()
@@ -156,7 +162,9 @@ final class App: NSObject, NSApplicationDelegate {
       return
     }
     if shell == nil {
-      shell = Panel(contentRect: NSMakeRect(0,0,560,440), styleMask:[.borderless],backing:.buffered,defer:false)
+      shell = Panel(
+        contentRect: NSMakeRect(0, 0, 560, 440), styleMask: [.borderless], backing: .buffered,
+        defer: false)
     }
     panel = shell
     panel?.present()

@@ -4,6 +4,7 @@ import SQLite3
 
 enum Failure: Error { case disk, limit, invalid }
 final class Store {
+  private let decoder = Decoder()
   var db: OpaquePointer?
   func open() throws {
     try FileManager.default.createDirectory(
@@ -84,7 +85,7 @@ final class Store {
       return
     }
     let body = kind == "text" ? String(decoding: data, as: UTF8.self) : ""
-    let preview = kind == "text" ? nil : try thumbnail(data)
+    let preview = kind == "text" ? nil : try decoder.make(data)
     let size = data.count + (preview?.1.count ?? 0)
     let title =
       preview?.0
@@ -144,6 +145,7 @@ final class Store {
   }
 
   func releaseMemory() {
+    decoder.stop()
     sqlite3_db_release_memory(db)
     // Wait for the closing window and pending main-queue image callbacks to drain.
     worker.asyncAfter(deadline: .now() + 1) {

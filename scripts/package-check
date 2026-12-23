@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+archive=dist/ClipLite-arm64.zip
+folder=$(mktemp -d)
+trap 'rm -rf "$folder"' EXIT
+ditto -x -k "$archive" "$folder"
+app="$folder/ClipLite.app"
+codesign --verify --deep --strict "$app"
+plutil -lint "$app/Contents/Info.plist"
+test "$(lipo -archs "$app/Contents/MacOS/ClipLite")" = arm64
+unzip -l "$archive"
+if unzip -Z1 "$archive" | grep -Ei 'dSYM|Tests|fixture|\.swift|\.sqlite|__MACOSX'; then exit 1; fi
+stat -f 'P09 archive bytes %z' "$archive"
+shasum -a 256 "$archive"
+test "$(stat -f %z "$archive")" -lt 5242880

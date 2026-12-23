@@ -5,3 +5,4 @@ xcuserdata/
 *.xcuserstate
 .swiftpm/xcode/
 dist/
+__pycache__/
