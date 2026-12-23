@@ -141,7 +141,7 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
     cancellation?.cancel()
     pending?.cancel()
     ticket += 1
-    app.panel = nil
+    app.windowDidHide()
     orderOut(nil)
     items = []
     table.reloadData()

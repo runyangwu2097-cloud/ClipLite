@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""Summarize completed samples, without treating missing rounds as passes."""
+
+import re
+import sys
+from pathlib import Path
+
+
+def summarize(path):
+    case = None
+    for line in path.read_text().splitlines():
+        if re.match(r"^P0[1-8] \d+ ", line):
+            case, turn = line.split()[:2]
+            stats = {}
+            peaks = []
+            latencies = []
+            ticks = {}
+        if not case:
+            continue
+        parts = line.split()
+        if len(parts) < 3:
+            continue
+        if parts[1] == "median":
+            stats[parts[0]] = float(parts[2])
+        if parts[0] == "CPU":
+            stats["CPU"] = float(parts[2])
+        if (
+            re.fullmatch(r"(?:batch\d+|B|S|browse|capture|stress|cold)", parts[0])
+            and parts[1] != "median"
+            and len(parts) > 3
+        ):
+            peaks.append(float(parts[3]))
+            ticks.setdefault(parts[0], []).append(float(parts[1]))
+        if "-combined current" in line:
+            peaks.append(float(parts[-1]))
+        if "p50 p95 max" in line:
+            latencies.append(float(parts[-2]))
+        if " B S delta " not in line:
+            continue
+        b, s = map(float, parts[-3:-1])
+        delta = s - b
+        metric = f"{delta:+.2f}"
+        if case == "P04" and "batch10" in stats:
+            delta = stats["batch10"] - stats["batch1"]
+            metric = f"批间 {delta:+.2f}"
+        if case == "P01" and "CPU" in stats:
+            metric = f"{stats['CPU']:.4f}% CPU"
+        if latencies:
+            metric = " / ".join(f"{ms:.2f}" for ms in latencies) + " ms"
+        spans = [v[-1] - v[0] for v in ticks.values() if len(v) == 30]
+        longest = f"{max(spans):.1f} s" if spans else "即时"
+        print(
+            f"| {path.name} | {case} | {turn} | {b:.2f} | {s:.2f} | {max(peaks):.2f} | {metric} | {longest} |"
+        )
+        case = None
+
+
+print("| 日志 | 场景 | 轮 | B | S | 峰值上界 | 增长或专项指标 | 最长采样跨度 |")
+print("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |")
+for log in (
+    map(Path, sys.argv[1:])
+    if len(sys.argv) > 1
+    else sorted(Path("docs/results").glob("*.log"))
+):
+    summarize(log)

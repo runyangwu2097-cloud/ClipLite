@@ -1,0 +1,17 @@
+ClipLite.app/Contents/Info.plist: OK
+Archive:  dist/ClipLite-arm64.zip
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+        0  12-23-2026 09:37   ClipLite.app/
+        0  12-23-2026 09:37   ClipLite.app/Contents/
+        0  12-23-2026 09:37   ClipLite.app/Contents/_CodeSignature/
+     2448  12-23-2026 09:37   ClipLite.app/Contents/_CodeSignature/CodeResources
+        0  12-23-2026 09:37   ClipLite.app/Contents/MacOS/
+   262144  12-23-2026 09:37   ClipLite.app/Contents/MacOS/ClipLite
+        0  12-23-2026 09:37   ClipLite.app/Contents/Resources/
+   952757  12-23-2026 09:37   ClipLite.app/Contents/Resources/ClipLite.icns
+      521  12-23-2026 09:37   ClipLite.app/Contents/Info.plist
+---------                     -------
+  1217870                     9 files
+P09 archive bytes 1031936
+e5cb7867849b701c494bf6f0fe51c3e419cc23042616e84dd1109479a337ad6e  dist/ClipLite-arm64.zip

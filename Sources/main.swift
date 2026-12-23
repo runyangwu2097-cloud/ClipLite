@@ -161,6 +161,8 @@ final class App: NSObject, NSApplicationDelegate {
       panel.dismiss()
       return
     }
+    discardShell?.cancel()
+    discardShell = nil
     if shell == nil {
       shell = Panel(
         contentRect: NSMakeRect(0, 0, 560, 440), styleMask: [.borderless], backing: .buffered,
@@ -172,8 +174,25 @@ final class App: NSObject, NSApplicationDelegate {
 
   // Keep one empty AppKit shell. No query, row or preview survives dismissal.
   private var shell: Panel?
+  private var discardShell: DispatchWorkItem?
+
+  // AppKit retains dependency contexts for the lifetime of a reused window.
+  // Reuse during quick consecutive selections, then return the shell when idle.
+  func windowDidHide() {
+    panel = nil
+    discardShell?.cancel()
+    let task = DispatchWorkItem { [weak self] in
+      guard let self, self.panel == nil else { return }
+      self.dropWindow()
+    }
+    discardShell = task
+    DispatchQueue.main.asyncAfter(deadline: .now() + 10, execute: task)
+  }
+
   func dropWindow() {
     panel?.dismiss()
+    discardShell?.cancel()
+    discardShell = nil
     shell?.close()
     shell = nil
     previews.purge()
