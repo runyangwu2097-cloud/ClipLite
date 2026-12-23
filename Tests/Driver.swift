@@ -83,6 +83,10 @@ func run(_ a: [String]) {
         .controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
     }
     if a[0] == "page" {
+      guard p.search.stringValue.isEmpty else {
+        answer("INTERRUPTED")
+        return
+      }
       p.offset = Int(a[1])!
       p.reload()
     }
@@ -93,6 +97,13 @@ func run(_ a: [String]) {
       }
       p.displayIfNeeded()
       CATransaction.flush()
+      guard app.panel === p, p.loaded, p.isVisible,
+        a[0] != "page" || p.search.stringValue.isEmpty,
+        a[0] != "search" || p.search.stringValue == a[1]
+      else {
+        answer("INTERRUPTED")
+        return
+      }
       let elapsed = Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6
       answer("\(elapsed) \(p.items.count) \(p.items.first?.id ?? "-")")
     }
@@ -122,7 +133,11 @@ func run(_ a: [String]) {
     answer()
   case "paste":
     let n = b.changeCount
-    app.panel!.choose(0)
+    guard let p = app.panel, p.loaded, !p.items.isEmpty else {
+      answer("INTERRUPTED")
+      return
+    }
+    p.choose(0)
     waitUntil({ b.changeCount != n }) {
       clip.poll()
       answer(clip.busy ? "ERROR" : "OK")
@@ -220,7 +235,7 @@ func run(_ a: [String]) {
   case "scroll":
     guard let p = app.panel
     else {
-      answer("ERROR")
+      answer("INTERRUPTED")
       return
     }
     for i in 0..<p.items.count {

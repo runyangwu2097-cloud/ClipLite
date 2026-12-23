@@ -184,7 +184,8 @@ def pictures(base=0):
         try:
             send("show")
             for i in range(0, 100, 20):
-                assert send("page " + str(i)).split()[1] == "20"
+                page = send("page " + str(i)).split()
+                assert page[1] == "20", (i, page[1])
                 send("scroll")
             sample("browse")
             send("close")
@@ -350,7 +351,10 @@ for case in [v for v in sys.argv[1:] if v.startswith("P")] or ["functional"]:
         continue
     if case != "functional" and not re.fullmatch("P0[1-8]", case):
         raise SystemExit(f"Unknown scenario {case}")
-    for n in range(1 if fast or case in ("functional", "P07") else 3):
+    rounds = 1 if fast or case in ("functional", "P07") else 3
+    resume = int(os.getenv("CLIP_RESUME_ROUND", "1"))
+    assert 1 <= resume <= rounds
+    for n in range(resume - 1, rounds):
         print(
             case,
             n + 1,
