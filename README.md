@@ -2,6 +2,10 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
+[Download for Apple Silicon](https://github.com/runyangwu2097-cloud/ClipLite/releases/latest) · macOS 13+
+
+The public ZIP is ad hoc signed and has no Developer ID notarization. macOS may block it. You can build from source with your own Apple Development certificate. Keep locally signed installations on the same signing identity to preserve permissions.
+
 ClipLite is a lightweight clipboard manager and screenshot tool for Apple Silicon Macs. It lives in the menu bar and keeps your text and images on your Mac. Open history, type to filter, then click a result or press Return to paste it into the previous app.
 
 ![ClipLite clipboard history with a pinned link, an image, and text](docs/screenshots/history-light.png)

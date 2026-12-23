@@ -85,7 +85,7 @@ def compatible(old, new):
         run("codesign", "-v", "-R=" + requirement, candidate, stderr=subprocess.DEVNULL)
 
 
-def build(tmp, signer):
+def compile_archive(tmp, signer):
     bundle = tmp / APP.name
     contents = bundle / "Contents"
     (contents / "MacOS").mkdir(parents=True)
@@ -106,6 +106,11 @@ def build(tmp, signer):
     run("scripts/package-check", archive, stdout=subprocess.DEVNULL)
     run("ditto", "-x", "-k", archive, tmp / "checked")
     checked = tmp / "checked" / APP.name
+    return archive, checked
+
+
+def build(tmp, signer):
+    archive, checked = compile_archive(tmp, signer)
     if certificate(checked) != signer:
         raise ValueError("Unexpected archive signer")
     compatible(APP, checked)

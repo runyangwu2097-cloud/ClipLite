@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""Create an ad hoc GitHub download without using a local developer identity."""
+import hashlib
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import zipfile
+
+from local_release import compile_archive, info, output
+
+os.chdir(Path(__file__).resolve().parents[1])
+with tempfile.TemporaryDirectory() as folder:
+    archive, app = compile_archive(Path(folder), "-")
+    signature = output("codesign", "-dv", app, stderr=subprocess.STDOUT).splitlines()
+    if "Signature=adhoc" not in signature or any(s.startswith("Authority=") for s in signature):
+        raise SystemExit("Refusing to publish a certificate-signed app")
+    allowed = {
+        "ClipLite.app/Contents/" + name for name in
+        ("Info.plist", "Resources/ClipLite.icns", "MacOS/ClipLite", "_CodeSignature/CodeResources")
+    }
+    with zipfile.ZipFile(archive) as z:
+        if {f.filename for f in z.infolist() if not f.is_dir()} != allowed:
+            raise SystemExit("Unexpected archive contents")
+        for name in allowed:
+            if b"/Users/" in z.read(name):
+                raise SystemExit("Local path found in " + name)
+    version = info(app)["CFBundleShortVersionString"]
+    target = Path("dist") / f"ClipLite-{version}-arm64.zip"
+    target.parent.mkdir(exist_ok=True)
+    target.write_bytes(archive.read_bytes())
+    digest = hashlib.sha256(target.read_bytes()).hexdigest()
+    Path(str(target) + ".sha256").write_text(f"{digest}  {target.name}\n")
+    print(target, digest)

@@ -2,6 +2,10 @@
 
 [English](README.md) · **简体中文**
 
+[下载 Apple Silicon 版本](https://github.com/runyangwu2097-cloud/ClipLite/releases/latest) · macOS 13 及以上
+
+公开 ZIP 使用临时签名，未经 Developer ID 签名及公证，macOS 可能阻止启动。也可用自己的 Apple Development 证书从源码构建。本机签名版请继续使用原签名身份升级，以保留权限。
+
 ClipLite 是 Apple Silicon Mac 上的本地剪贴板管理器。它常驻菜单栏，记录启动后复制的纯文本和静态图片。用快捷键打开历史，输入文字筛选，单击或回车即可复制并粘贴。
 
 需要 macOS 13 或更高版本。当前交付为 arm64 本地构建，使用 Swift、AppKit、SQLite 和系统框架。最低版本由 SMAppService 等接口决定，实机测试环境见[性能报告](docs/performance-report.md)。
