@@ -1,0 +1,136 @@
+import os, sys, re, time, zlib, struct, tempfile, subprocess, statistics, select, sqlite3
+from pathlib import Path
+from contextlib import contextmanager
+
+def png(n,w=3840,h=2160):
+    def chunk(t,d):
+        return struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d))
+    row=b'\0'+bytes([n%256,n//256,187])*w
+    return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack(">IIBBBBB",w,h,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(row*h,1))+chunk(b'IEND',b'')
+
+@contextmanager
+def session(folder):
+    global proc,root
+    root=Path(folder)
+    proc=subprocess.Popen(['.build/ClipLiteTest'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,env=dict(os.environ,CLIP_TEST=folder))
+    try:
+        print(proc.stdout.readline().strip(),proc.pid)
+        yield
+    finally:
+        if proc.poll() is None:
+            proc.stdin.write('quit\n');proc.stdin.flush()
+            proc.wait(timeout=10)
+
+def send(line,expect=None):
+    proc.stdin.write(line+'\n');proc.stdin.flush()
+    if not select.select([proc.stdout],[],[],120)[0]:raise TimeoutError(line[:12])
+    result=proc.stdout.readline().strip()
+    assert result and result!='ERROR' and (expect is None or str(expect)==result),(line[:15],expect,result)
+    return result
+
+def functional():
+    for action,count in [('unit','OK'),('secret x',0),('pause','OK'),('text skipped',0),('pause','OK'),('lock','OK'),('text hidden',0),('unlock','OK'),('burst x',1),('race test',0),('text https://example.com/docs',1),('pin','OK'),('text 上午会议记录',2),('text 上午会议记录',2),('text git_status',3)]:
+        send(action,count)
+    (root/'input').write_bytes(png(42))
+    send('png input',4)
+    send('show');time.sleep(.3);send('shot')
+    Path('.build/shot.png').write_bytes((root/'shot.png').read_bytes())
+    assert send('search 上午').split()[1]=='1'
+    send('paste');send('count',4);send('ordinary');send('count',1);send('clear');send('count',0)
+    assert not list((root/'Images').iterdir())
+    print('functional OK')
+
+def sample(label):
+    raw=subprocess.check_output(['vmmap','-summary',str(proc.pid)],text=True)
+    values=[float(n)*dict(K=1/1024,M=1,G=1024,B=1/1048576)[u] for n,u in re.findall(r'Physical footprint.*?:\s*([.0-9]+)([BKMG])',raw)]
+    print(label,time.time(),*values,re.findall(r'swapped_out=(\S+)',raw))
+    return values[0]
+
+def stable(label):
+    if fast:return sample(label)
+    time.sleep(30)
+    start=time.monotonic()
+    data=[]
+    for i in range(30):
+        time.sleep(max(0,start+i-time.monotonic()))
+        data.append(sample(label))
+    result=statistics.median(data);print(label,'median',result)
+    return result
+
+def texts(n=1000,start=0):
+    for i in range(n):
+        text=f'测试_{i+start}_Swift'
+        send('text '+text+'x'*(1024-len(text.encode())),i+1)
+    assert sqlite3.connect(root/'history.sqlite').execute("select count(distinct body) from items where size=1024").fetchone()[0]==n
+    print('text sent, retained',n)
+
+def pictures(base=0):
+    for i in range(100):
+        data=png(i);assert len(data)<=1048576
+        (root/'input').write_bytes(data);send('png input',base+i+1)
+    sample('capture')
+    for i in (0,49,99):
+        assert (root/'Images'/f'{base+i+1}.original').read_bytes()==png(i)
+    print('PNG sent, retained 100')
+    send('show')
+    for i in range(0,100,20):
+        send('page '+str(i));send('scroll')
+    sample('browse');send('close')
+
+def run(case):
+    if case in ('P04','P05','P06','P08'):
+        sample('cold')
+        send('show');send('close')
+    b=stable('B')
+    if case=='P01':
+        def cpu():
+            t=subprocess.check_output(['ps','-p',str(proc.pid),'-o','time='],text=True).strip().split(':')
+            return int(t[-2])*60+float(t[-1])
+        start=cpu();time.sleep(600);print('CPU %',(cpu()-start)/6)
+    if case in ('P02','P04','P05'):texts()
+    if case in ('P03','P04','P05'):pictures(0 if case=='P03' else 1000)
+    if case=='P04':
+        for k in range(10):
+            for i in range(100):
+                send('show');send('scroll');send('search 测试');send('close')
+            stable('batch'+str(k+1))
+    if case=='P05':
+        send('pin');send('clear');send('count',0)
+        assert not list((root/'Images').iterdir())
+    if case=='P06':
+        send('fixture')
+        opens=[];searches=[]
+        for i in range(100):
+            opens.append(float(send('show').split()[0]))
+            q=['中文','test_','fnt','missing'][i%4]
+            elapsed,count,_=send('search '+q).split()
+            assert int(count)==(0 if q=='missing' else 20)
+            searches.append(float(elapsed));send('close')
+        for name,values in [('open',opens),('search',searches)]:
+            print(name,values,'p50 p95 max',statistics.median(values),sorted(values)[94],max(values))
+    if case=='P08':
+        for data in [png(1,8200,4100),b'bad',bytes(21000000)]:
+            (root/'input').write_bytes(data);send('png input',0)
+        send('burst x',1);(root/'input').write_bytes(png(1));send('png input',2)
+        send('show');send('pressure',0);send('close');send('normal');send('show');send('paste')
+        print('sent 105 skipped 3 overwritten 99 retained 2')
+    if case=='P07':
+        for hour in range(72):
+            start=time.monotonic()
+            for i in range(50):send(f'text hour{hour}_{i}')
+            for i in range(5):
+                (root/'input').write_bytes(png(hour*5+i));send('png input')
+            for i in range(10):send('show');send('search hour');send('paste')
+            stable(f'hour{hour+1}');time.sleep(max(0,3600-time.monotonic()+start))
+    s=stable('S');print(case,'B S delta',b,s,s-b)
+
+fast='--diagnostic' in sys.argv
+for case in [v for v in sys.argv[1:] if v.startswith('P')] or ['functional']:
+    for n in range(1 if fast or case in ('functional','P07') else 3):
+        print(case,n+1,time.ctime(),subprocess.getoutput('git rev-parse --short HEAD'),subprocess.getoutput('sysctl -n kern.memorystatus_vm_pressure_level'))
+        with tempfile.TemporaryDirectory() as folder:
+            with session(folder):
+                if case=='functional':functional()
+                else:run(case)
+            if case=='P05':
+                with session(folder):send('count',0);print('restart empty')

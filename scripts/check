@@ -1,4 +1,5 @@
 #!/bin/bash
-set -e
-scripts/build
-dist/ClipLite.app/Contents/MacOS/ClipLite --check
+set -eu
+mkdir -p .build
+swiftc -target arm64-apple-macosx13.0 -O -whole-module-optimization -D TEST Sources/*.swift Tests/*.swift -o .build/ClipLiteTest
+python3 -u Tests/run.py "$@"
