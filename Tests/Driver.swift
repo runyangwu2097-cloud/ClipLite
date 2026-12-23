@@ -169,7 +169,11 @@ func run(_ a: [String]) {
       NSApp.postEvent(mouse(.leftMouseUp), atStart: true)
       p.sendEvent(mouse(.leftMouseDown))
     } else {
-      p.choose(0)
+      let enter = NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: [],
+        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: p.windowNumber, context: nil,
+        characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)!
+      p.sendEvent(enter)
     }
     guard app.panel == nil, clip.lastSelection == .paste else {
       answer("ERROR")

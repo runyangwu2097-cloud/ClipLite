@@ -34,6 +34,7 @@ func footprint() -> Double {
 final class Settings: NSWindow {
   let fields = (0..<5).map { _ in NSTextField() }
   let stats = NSTextField(labelWithString: "正在统计…")
+  let pasteStatus = NSTextField(labelWithString: "")
   let shortcut = NSPopUpButton()
   var refreshTimer: Timer?
   init() {
@@ -69,7 +70,7 @@ final class Settings: NSWindow {
     add(NSButton(title: "释放缓存", target: self, action: #selector(purge)), 24, 80, 115)
     add(NSButton(title: "辅助功能设置", target: self, action: #selector(access)), 148, 80, 125)
     add(NSButton(title: "截屏权限设置", target: self, action: #selector(screenSettings)), 282, 80, 128)
-    add(NSTextField(labelWithString: "未授权辅助功能时只复制，请使用 ⌘V 粘贴。"), 26, 31, 380)
+    add(pasteStatus, 26, 31, 390)
   }
 
   @objc private func screenSettings() { ScreenAccess.openSettings() }
@@ -90,6 +91,9 @@ final class Settings: NSWindow {
   }
   func refresh() {
     guard isVisible else { return }
+    pasteStatus.stringValue = AXIsProcessTrusted()
+      ? "自动粘贴已授权，单击或按回车粘贴。"
+      : "自动粘贴未授权，请在辅助功能设置中开启 ClipLite。"
     worker.async {
       let count = (try? store.sql("SELECT count(*) FROM items")) ?? "—"
       var bytes = 0

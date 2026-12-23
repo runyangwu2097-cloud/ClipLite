@@ -327,6 +327,11 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
     let entry = items[index]
     let destination = target
     dismiss()
+    // Restore the insertion point before waiting for disk I/O. Never reclaim focus later.
+    if !isolated, action == .paste, let destination, !destination.isTerminated,
+       destination != .current, NSWorkspace.shared.frontmostApplication == .current {
+      destination.activate(options: [])
+    }
     app.clip.select(entry, action: action, target: destination)
   }
 

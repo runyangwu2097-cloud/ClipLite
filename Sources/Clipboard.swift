@@ -81,28 +81,43 @@ final class Clipboard {
           }
           let written = self.seen
           guard !isolated else { return }
-          guard target != NSRunningApplication.current else {
-            app.notice("请按 ⌘V")
+          guard let target, target != .current else {
+            app.notice("已复制，请按 ⌘V")
             return
           }
-          target?.activate(options: [])
-          DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-            guard let target, !target.isTerminated, target.isActive,
-              target == NSWorkspace.shared.frontmostApplication,
-              written == self.board.changeCount, !self.locked, !self.sleeping, AXIsProcessTrusted(),
-              let down = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: true),
-              let up = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: false)
-            else {
-              app.notice("请按 ⌘V")
-              return
-            }
-            for e in [down, up] {
-              e.flags = .maskCommand
-              e.postToPid(target.processIdentifier)
-            }
-          }
+          self.pasteWhenReady(target, written: written, deadline: .now() + 0.6)
         }
       } catch { DispatchQueue.main.async { app.notice("原记录不可读") } }
+    }
+  }
+
+  private func pasteWhenReady(_ target: NSRunningApplication, written: Int, deadline: DispatchTime) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+      guard !self.locked, !self.sleeping, self.board.changeCount == written,
+            app.panel == nil, app.shot == nil else { return }
+      guard AXIsProcessTrusted() else {
+        app.notice("已复制，请开启辅助功能权限")
+        return
+      }
+      let front = NSWorkspace.shared.frontmostApplication
+      guard !target.isTerminated, DispatchTime.now() < deadline,
+            front == nil || front == .current || front == target else {
+        app.notice("焦点已变化，请按 ⌘V")
+        return
+      }
+      guard target.isActive, front == target else {
+        self.pasteWhenReady(target, written: written, deadline: deadline)
+        return
+      }
+      guard let down = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: true),
+            let up = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: false) else {
+        app.notice("已复制，请按 ⌘V")
+        return
+      }
+      for event in [down, up] {
+        event.flags = .maskCommand
+        event.postToPid(target.processIdentifier)
+      }
     }
   }
 }

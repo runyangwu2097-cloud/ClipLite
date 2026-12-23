@@ -11,6 +11,10 @@ if CommandLine.arguments.dropFirst().first == "--decode-stream" {
 #else
   let isolated = false
 #endif
+if !isolated && CommandLine.arguments.contains("--check-paste-access") {
+  print(AXIsProcessTrusted() ? "granted" : "not-granted")
+  exit(0)
+}
 if !isolated && CommandLine.arguments.contains("--check-screen-access") {
   print(CGPreflightScreenCaptureAccess() ? "granted" : "not-confirmed")
   exit(0)
