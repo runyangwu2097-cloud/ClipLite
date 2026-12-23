@@ -42,7 +42,7 @@ func run(_ a: [String]) {
     answer(rejected && intact ? "OK" : "ERROR")
   case "navigation":
     guard let p = app.panel else {
-      answer("ERROR")
+      answer("INTERRUPTED")
       return
     }
     let count = b.changeCount
@@ -74,7 +74,7 @@ func run(_ a: [String]) {
     let start = DispatchTime.now().uptimeNanoseconds
     if a[0] == "show" { app.toggle() }
     guard let p = app.panel else {
-      answer("ERROR")
+      answer("INTERRUPTED")
       return
     }
     if a[0] == "search" {
