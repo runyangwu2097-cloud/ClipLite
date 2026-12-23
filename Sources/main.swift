@@ -9,6 +9,10 @@ let store = Store()
 final class App:NSObject,NSApplicationDelegate {
  let status = NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
  var panel:Panel?
+ lazy var settings=Settings()
+ @objc func preferences(){settings.show()}
+ @objc func sleepNow(){clip.locked=true;panel?.dismiss()}
+ @objc func wakeNow(){clip.reset();clip.locked=false}
  var hot:EventHotKeyRef?
  func register(_ key:Int)->Bool {
     var next:EventHotKeyRef?
@@ -31,10 +35,16 @@ final class App:NSObject,NSApplicationDelegate {
     for (i,title) in ["暂停采集","清除未固定项…","清除全部…"].enumerated(){
         let item=menu.addItem(withTitle:title,action:#selector(command(_:)),keyEquivalent:"");item.tag=i;item.target=self
     }
+    menu.addItem(withTitle:"设置…",action:#selector(preferences),keyEquivalent:",").target=self
+    DistributedNotificationCenter.default().addObserver(self,selector:#selector(sleepNow),name:.init("com.apple.screenIsLocked"),object:nil)
+    DistributedNotificationCenter.default().addObserver(self,selector:#selector(wakeNow),name:.init("com.apple.screenIsUnlocked"),object:nil)
+    let center=NSWorkspace.shared.notificationCenter
+    center.addObserver(self,selector:#selector(sleepNow),name:NSWorkspace.willSleepNotification,object:nil)
+    center.addObserver(self,selector:#selector(wakeNow),name:NSWorkspace.didWakeNotification,object:nil)
     menu.addItem(withTitle:"退出 ClipLite",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
     var spec=EventTypeSpec(eventClass:OSType(kEventClassKeyboard),eventKind:UInt32(kEventHotKeyPressed))
     InstallEventHandler(GetApplicationEventTarget(),{_,_,_ in app.toggle();return noErr},1,&spec,nil,nil)
-    if !isolated && !register(kVK_ANSI_C){ status.button?.title="!" }
+    if !isolated && !register(keys[keyIndex]){ alert("快捷键冲突，请在菜单栏的设置中改键") }
     worker.async {
         do { try store.open()
             DispatchQueue.main.async { self.clip.reset()
@@ -55,8 +65,8 @@ final class App:NSObject,NSApplicationDelegate {
  let pressure=DispatchSource.makeMemoryPressureSource(eventMask:[.warning,.critical,.normal],queue:.main)
  let clip=Clipboard()
  func notice(_ s:String){
-    status.button?.title=s
-    DispatchQueue.main.asyncAfter(deadline:.now()+4){self.status.button?.title=""}
+    status.length=NSStatusItem.variableLength;status.button?.title=s
+    DispatchQueue.main.asyncAfter(deadline:.now()+4){self.status.button?.title="";self.status.length=NSStatusItem.squareLength}
  }
  @objc func command(_ sender:NSMenuItem){
     if sender.tag==0 {clip.paused.toggle();clip.reset();sender.title=clip.paused ? "恢复采集":"暂停采集";return}
