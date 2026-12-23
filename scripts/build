@@ -1,0 +1,9 @@
+#!/bin/bash
+set -eu
+app=dist/ClipLite.app
+mkdir -p "$app/Contents/MacOS"
+cp Info.plist "$app/Contents/"
+swiftc -target arm64-apple-macosx13.0 -O -whole-module-optimization Sources/*.swift -o "$app/Contents/MacOS/ClipLite"
+strip -x "$app/Contents/MacOS/ClipLite"
+xattr -cr "$app"
+codesign --force -s - "$app"

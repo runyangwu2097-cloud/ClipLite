@@ -1,0 +1,4 @@
+#!/bin/bash
+set -e
+scripts/build
+dist/ClipLite.app/Contents/MacOS/ClipLite --check
