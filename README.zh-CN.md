@@ -8,7 +8,7 @@ ClipLite 是 Apple Silicon Mac 上的本地剪贴板管理器。它常驻菜单�
 
 ## 安装与首次使用
 
-1. 解压 `dist/ClipLite-arm64.zip`，将 ClipLite.app 放入「应用程序」，双击运行。菜单栏会显示剪贴板图标，Dock 不显示图标。当前版本仅做本机 ad hoc 签名，未做 Developer ID 公证。对于来自网络的副本，建议核对源码并在本机构建，无需关闭系统安全保护。
+1. [从源码部署](#从源码构建)后，应用会在菜单栏显示剪贴板图标，Dock 不显示图标。固定安装位置为 `~/Applications/ClipLite.app`。
 2. 如果 Maccy 已占用 ⌘⇧C，请从菜单栏打开 ClipLite 的「设置」，改选 ⌘⇧B 等空闲组合，点击「应用更改」。失败时原有效键位保留。登录启动默认关闭。
 3. 复制一段文本，稍等约半秒，使用设置里的唤起键搜索。复制前已存在于剪贴板的内容不会被导入。
 4. 自动粘贴需要在「系统设置 → 隐私与安全性 → 辅助功能」中添加并启用当前路径的 ClipLite.app。可从 ClipLite 设置跳转。更新或移动本机签名的应用后可能需要重新授权。系统若另行询问剪贴板读取权限，按使用意愿选择。未授予辅助功能权限时，选择记录会复制到系统剪贴板，请在目标应用按 ⌘V。
@@ -42,17 +42,17 @@ ClipLite 是 Apple Silicon Mac 上的本地剪贴板管理器。它常驻菜单�
 
 ## 从源码构建
 
-安装 Apple Command Line Tools，在仓库根目录运行以下命令。无需下载 Swift 包。
+本机安装或升级统一使用以下命令。需要 Apple Command Line Tools、Python 3.10+ 和钥匙串中有效的 Apple Development 证书及私钥。
 
 ```sh
-scripts/build
-scripts/package-check
-open dist/ClipLite.app
+./scripts/deploy
 ```
 
-构建使用 `swiftc -O -whole-module-optimization` 和系统 iconutil、codesign、ditto。生成 `dist/ClipLite.app` 和 `dist/ClipLite-arm64.zip`。云盘同步目录可能给 .app 附加 Finder 元数据，因此打包和签名校验在临时目录完成。若严格校验提示资源分叉，请使用已校验的 ZIP 解压到本地应用目录。
+脚本根据已安装版本选择同一张证书。首次安装如有多张证书，用环境变量 `CLIPLITE_LOCAL_IDENTITY` 指定证书 SHA-1 指纹。证书不匹配、签名不兼容、版本倒退或包校验失败时停止，不降级为临时签名。更换证书需单独规划迁移。
 
-本机更新时，可设置环境变量 `CLIPLITE_LOCAL_IDENTITY` 指定同一 Apple Development 签名身份运行 `scripts/build`，将生成的 .app 安装到固定位置。ZIP 仍为临时签名。切换签名后如需重新授权，在「设置 → 截屏权限设置」启用当前副本，然后退出并重新打开 ClipLite。
+脚本检查原有权限，退出旧进程，在固定路径替换并启动应用。升级后若启动失败或检测到原有授权丢失，会尝试恢复旧版。应用回滚不恢复系统授权或历史数据库。录屏和辅助功能分别授权，脚本不会自动授予。首次使用自动粘贴时，点「设置 → 辅助功能设置」，由当前应用发起请求并在系统中确认。
+
+只打包可运行 `./scripts/build`，用 `./scripts/package-check` 验证。唯一产物 `dist/ClipLite-arm64.zip` 含本机开发者签名，仅供个人使用，不上传至公开仓库或 Releases。验证部署逻辑可运行 `python3 Tests/deploy_test.py`。
 
 ## 验证
 

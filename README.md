@@ -10,7 +10,7 @@ ClipLite requires **macOS 13 or later**. The current build targets arm64 and use
 
 ## Get started
 
-1. [Build ClipLite](#build-from-source) or unzip a locally built `dist/ClipLite-arm64.zip`. Move ClipLite.app to Applications and open it. Look for the clipboard icon in the menu bar. ClipLite has no Dock icon. The build is ad hoc signed and has no Developer ID notarization. For downloaded copies, review the source and build locally. Leave macOS security protections enabled.
+1. [Deploy from source](#build-from-source). ClipLite runs from `~/Applications/ClipLite.app` and shows a clipboard icon in the menu bar. It has no Dock icon.
 2. If Maccy already uses **⌘⇧C**, open Settings (设置) in the ClipLite menu. Choose an available shortcut such as **⌘⇧B** and click Apply Changes (应用更改). If registration fails, the previous working shortcut stays active. Launch at login is off by default.
 3. Copy some text, wait about half a second, then open history. ClipLite skips anything already on the clipboard when it starts.
 4. For automatic paste, enable ClipLite in **System Settings → Privacy & Security → Accessibility**. You can open this pane from ClipLite settings. Moving or updating the app may require granting access again. macOS may also ask separately for clipboard access. Without Accessibility access, select an item and press ⌘V in the destination app.
@@ -51,17 +51,17 @@ Edits are never saved automatically. Copied screenshots follow the same history 
 
 ## Build from source
 
-Install Apple Command Line Tools and run these commands from the repository root. No Swift packages are required.
+For local installation and updates, install Apple Command Line Tools, Python 3.10+, and a valid Apple Development signing certificate with its private key in Keychain. Run the following command from the repository root.
 
 ```sh
-scripts/build
-scripts/package-check
-open dist/ClipLite.app
+./scripts/deploy
 ```
 
-The build uses `swiftc -O -whole-module-optimization`, iconutil, codesign, and ditto. It produces `dist/ClipLite.app` and `dist/ClipLite-arm64.zip`. Packaging and signature verification run in a temporary directory. Cloud storage providers can add Finder metadata to the app bundle. If strict verification reports a resource fork, extract the verified ZIP into a local Applications folder.
+The installer selects the certificate of the installed app. On a first install with multiple certificates, set `CLIPLITE_LOCAL_IDENTITY` to the certificate SHA-1 fingerprint. A missing or different identity, incompatible signature, downgrade, or invalid package stops the update. Certificate rotation requires a separate migration.
 
-For local updates, set `CLIPLITE_LOCAL_IDENTITY` to the same Apple Development signing identity when running `scripts/build`. Install the resulting app at the same path. The ZIP stays ad hoc signed. After switching signing identities, open Settings → 截屏权限设置, enable the installed copy, then quit and reopen ClipLite.
+The installer checks permissions, quits the old process, replaces the app in place, and launches it. If launch fails or an existing grant disappears, it attempts to restore the previous app. Rollback does not restore system permissions or the history database. Screen recording and Accessibility require separate user consent. To request Accessibility from the running app, choose Settings → 辅助功能设置 and confirm in System Settings.
+
+To build without installing, run `./scripts/build`, then `./scripts/package-check`. The only artifact is `dist/ClipLite-arm64.zip`. It contains your local developer signature and is for private use only. Keep it out of public repositories and releases. Run `python3 Tests/deploy_test.py` to test the deployment logic.
 
 ## Testing
 

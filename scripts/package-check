@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-archive=dist/ClipLite-arm64.zip
+archive=${1:-dist/ClipLite-arm64.zip}
 folder=$(mktemp -d)
 trap 'rm -rf "$folder"' EXIT
 ditto -x -k "$archive" "$folder"

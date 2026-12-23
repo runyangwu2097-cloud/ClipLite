@@ -158,6 +158,12 @@ final class Settings: NSWindow {
     refresh()
   }
   @objc func access() {
+    guard !isolated else { return }
+    if !AXIsProcessTrusted() {
+      // Ask macOS to identify the live application instead of making users pick a copy.
+      let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
+      _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
+    }
     NSWorkspace.shared
       .open(
         URL(

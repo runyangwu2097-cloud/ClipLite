@@ -137,6 +137,12 @@ final class App: NSObject, NSApplicationDelegate {
           #if TEST
             testInput()
           #else
+            if CommandLine.arguments.contains("--request-paste-access") {
+              self.preferences()
+              self.settings.access()
+              print(AXIsProcessTrusted() ? "granted" : "not-granted")
+              fflush(stdout)
+            }
             if CommandLine.arguments.contains("--show-history") { self.toggle() }
           #endif
         }
