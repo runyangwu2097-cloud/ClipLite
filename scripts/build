@@ -1,9 +1,14 @@
 #!/bin/bash
 set -eu
-app=dist/ClipLite.app
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+app="$tmp/ClipLite.app"
 mkdir -p "$app/Contents/MacOS"
 cp Info.plist "$app/Contents/"
 swiftc -target arm64-apple-macosx13.0 -O -whole-module-optimization Sources/*.swift -o "$app/Contents/MacOS/ClipLite"
 strip -x "$app/Contents/MacOS/ClipLite"
 xattr -cr "$app"
 codesign --force -s - "$app"
+codesign -v "$app"
+mkdir -p dist
+ditto --norsrc "$app" dist/ClipLite.app

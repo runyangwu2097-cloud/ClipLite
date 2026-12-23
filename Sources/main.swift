@@ -6,9 +6,6 @@ let root = isolated ? FileManager.default.temporaryDirectory.appendingPathCompon
  FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("ClipLite")
 let worker = DispatchQueue(label:"history")
 let store = Store()
-final class Panel:NSPanel {
- override var canBecomeKey:Bool { true }
-}
 final class App:NSObject,NSApplicationDelegate {
  let status = NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
  var panel:Panel?
@@ -25,13 +22,18 @@ final class App:NSObject,NSApplicationDelegate {
     let menu=NSMenu()
     status.menu=menu
     menu.addItem(withTitle:"剪贴板历史",action:#selector(toggle),keyEquivalent:"").target=self
+    for (i,title) in ["暂停采集","清除未固定项…","清除全部…"].enumerated(){
+        let item=menu.addItem(withTitle:title,action:#selector(command(_:)),keyEquivalent:"");item.tag=i;item.target=self
+    }
     menu.addItem(withTitle:"退出 ClipLite",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
     var spec=EventTypeSpec(eventClass:OSType(kEventClassKeyboard),eventKind:UInt32(kEventHotKeyPressed))
     InstallEventHandler(GetApplicationEventTarget(),{_,_,_ in app.toggle();return noErr},1,&spec,nil,nil)
     if !isolated && !register(kVK_ANSI_C){ status.button?.title="!" }
     worker.async {
         do { try store.open()
-            DispatchQueue.main.async { if isolated { self.toggle();self.toggle();print("OK");exit(0) } }
+            DispatchQueue.main.async { self.clip.reset()
+                Timer.scheduledTimer(withTimeInterval:0.5,repeats:true){[weak self] _ in self?.clip.poll()}.tolerance=0.08
+                if isolated { self.toggle();self.toggle();print("OK");exit(0) } }
         } catch { DispatchQueue.main.async { self.alert(); if isolated {exit(1)} } }
     }
  }
@@ -39,11 +41,28 @@ final class App:NSObject,NSApplicationDelegate {
     let a=NSAlert();a.messageText=message;a.runModal()
  }
  @objc func toggle(){
-    if let panel {panel.orderOut(nil);self.panel=nil;return}
-    let p=Panel(contentRect:NSMakeRect(0,0,560,400),styleMask:[.borderless],backing:.buffered,defer:false)
-    panel=p;p.isReleasedWhenClosed=false;p.level = .floating;p.center()
-    p.contentView=NSSearchField()
-    NSApp.activate(ignoringOtherApps:true);p.makeKeyAndOrderFront(nil)
+    if let panel {panel.dismiss();return}
+    let p=Panel(contentRect:NSMakeRect(0,0,560,440),styleMask:[.borderless],backing:.buffered,defer:false)
+    panel=p;p.present()
+ }
+ let clip=Clipboard()
+ func notice(_ s:String){
+    status.button?.title=s
+    DispatchQueue.main.asyncAfter(deadline:.now()+4){self.status.button?.title=""}
+ }
+ @objc func command(_ sender:NSMenuItem){
+    if sender.tag==0 {clip.paused.toggle();clip.reset();sender.title=clip.paused ? "恢复采集":"暂停采集";return}
+    let filter=sender.tag==1 ? " WHERE pin=0":""
+    worker.async {
+        guard let count=try? store.sql("SELECT count(*) FROM items"+filter) else{DispatchQueue.main.async{self.alert()};return}
+        DispatchQueue.main.async {
+            let a=NSAlert();a.messageText=sender.title+" "+count+" 条？";a.addButton(withTitle:"取消");a.addButton(withTitle:"清除")
+            if a.runModal() == .alertSecondButtonReturn {
+                self.panel?.dismiss();self.clip.reset()
+                worker.async{do{try store.sql("DELETE FROM items"+filter)}catch{DispatchQueue.main.async{self.alert()}}}
+            }
+        }
+    }
  }
 }
 let application=NSApplication.shared
