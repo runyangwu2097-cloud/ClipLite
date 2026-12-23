@@ -207,8 +207,10 @@ final class Store {
   }
 
   // Only interrupt the active SELECT. A cancelled search must never abort a later write.
+  static let pageSize = 20
   func page(
-    _ q: String = "", _ offset: Int = 0, cancellation: Progress = Progress(totalUnitCount: 1)
+    _ q: String = "", _ offset: Int = 0, lookAhead: Bool = false,
+    cancellation: Progress = Progress(totalUnitCount: 1)
   ) throws -> [Entry] {
     sqlite3_progress_handler(
       db, 300,
@@ -229,8 +231,8 @@ final class Store {
       q.isEmpty ? "" : " WHERE body LIKE ? ESCAPE '!' ORDER BY instr(lower(body),lower(?))=0,"
     try sql(
       "SELECT id,kind,title,pin,stamp FROM items" + (q.isEmpty ? " ORDER BY" : filter)
-        + " pin DESC,stamp DESC,id DESC LIMIT 20 OFFSET ?",
-      (q.isEmpty ? [] : [pattern, q]) + [String(offset)]
+        + " pin DESC,stamp DESC,id DESC LIMIT ? OFFSET ?",
+      (q.isEmpty ? [] : [pattern, q]) + [String(Self.pageSize + (lookAhead ? 1 : 0)), String(offset)]
     ) { result.append(Entry($0)) }
     return result
   }

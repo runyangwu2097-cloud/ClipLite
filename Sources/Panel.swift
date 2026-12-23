@@ -13,12 +13,17 @@ final class HoverRow: NSTableRowView {
       ))
   }
 
-  override func mouseEntered(with _: NSEvent) {
-    backgroundColor = NSColor.labelColor.withAlphaComponent(0.06)
+  var hovered = false { didSet { needsDisplay = true } }
+  override func mouseEntered(with _: NSEvent) { hovered = true }
+  override func mouseExited(with _: NSEvent) { hovered = false }
+  override func drawBackground(in _: NSRect) {
+    if hovered && !isSelected { fillRow(.labelColor.withAlphaComponent(0.06)) }
   }
-  override func mouseExited(with _: NSEvent) { backgroundColor = .clear }
   override func drawSelection(in _: NSRect) {
-    NSColor.controlAccentColor.withAlphaComponent(0.2).setFill()
+    fillRow(.controlAccentColor.withAlphaComponent(0.2))
+  }
+  private func fillRow(_ color: NSColor) {
+    color.setFill()
     NSBezierPath(roundedRect: bounds.insetBy(dx: 2, dy: 1), xRadius: 7, yRadius: 7).fill()
   }
 }
@@ -28,7 +33,7 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
     let key = NSUserInterfaceItemIdentifier("hover")
     let r = tableView.makeView(withIdentifier: key, owner: self) as? HoverRow ?? HoverRow()
     r.identifier = key
-    r.backgroundColor = .clear
+    r.hovered = false
     return r
   }
 
@@ -48,6 +53,7 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
   let empty = NSTextField(labelWithString: "")
   var items = [Entry](), offset = 0, ticket = 0
   var target: NSRunningApplication?
+  private let backdrop = NSVisualEffectView()
   private func configure() {
     isReleasedWhenClosed = false
     level = .floating
@@ -55,10 +61,12 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
     isOpaque = false
     backgroundColor = .clear
     collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
-    let box = NSVisualEffectView(frame: NSMakeRect(0, 0, 560, 440))
-    box.blendingMode = .behindWindow
-    box.material = .menu
-    box.state = .active
+    let box = NSView(frame: NSMakeRect(0, 0, 560, 440))
+    backdrop.frame = box.bounds
+    box.addSubview(backdrop)
+    backdrop.blendingMode = .behindWindow
+    backdrop.material = .menu
+    backdrop.state = .active
     // Mask the compositor's backdrop and window shadow together, without a second layer edge.
     let mask = NSImage(size: NSSize(width: 43, height: 43), flipped: false) { bounds in
       NSColor.black.setFill()
@@ -67,7 +75,7 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
     }
     mask.capInsets = NSEdgeInsets(top: 21, left: 21, bottom: 21, right: 21)
     mask.resizingMode = .stretch
-    box.maskImage = mask
+    backdrop.maskImage = mask
     contentView = box
     let lens = NSImageView(frame: NSMakeRect(21, 396, 21, 21))
     lens.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)?
@@ -116,10 +124,16 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
     empty
       .textColor = .secondaryLabelColor
     box.addSubview(empty)
-    let hint = NSTextField(labelWithString: "点击复制     ↩ 粘贴     ⌘P 固定     ⌘⌫ 删除     ⌘1–9 快选")
-    hint.textColor = .secondaryLabelColor
-    hint.frame = NSMakeRect(22, 10, 516, 20)
-    box.addSubview(hint)
+    var x: CGFloat = 22
+    for (index, text) in ["点击或 ↩ 粘贴", "⌘C 复制", "⌘P 固定", "⌘⌫ 删除", "⌘1–9 快选"].enumerated() {
+      let hint = NSTextField(labelWithString: text)
+      hint.font = .systemFont(ofSize: 12, weight: index == 0 ? .medium : .regular)
+      hint.textColor = index == 0 ? .labelColor : .secondaryLabelColor
+      hint.sizeToFit()
+      hint.setFrameOrigin(NSPoint(x: x, y: floor(21 - hint.frame.height / 2)))
+      box.addSubview(hint)
+      x = hint.frame.maxX + 20
+    }
     let back = NSButton(
       image: NSImage(systemSymbolName: "chevron.left", accessibilityDescription: "上一页")!,
       target: self,
@@ -145,6 +159,7 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
   func present() {
     target = NSWorkspace.shared.frontmostApplication
     if arrows.isEmpty { configure() }
+    backdrop.alphaValue = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency ? 1 : 0.86
     if let f = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) })?
       .visibleFrame
     {
@@ -189,15 +204,15 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
   var arrows = [NSButton]()
   var last = false
   @objc func earlier() {
-    if loaded, offset >= 20 {
-      offset -= 20
+    if loaded, offset >= Store.pageSize {
+      offset -= Store.pageSize
       last = true
       reload()
     }
   }
   @objc func later() {
-    if loaded, items.count == 20 {
-      offset += 20
+    if loaded, arrows[1].isEnabled {
+      offset += Store.pageSize
       reload()
     }
   }
@@ -215,24 +230,24 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
     let token = Progress(totalUnitCount: 1)
     cancellation = token
     let task = DispatchWorkItem { [weak self] in
-      let rows = try? store.page(q, o, cancellation: token)
+      let rows = try? store.page(q, o, lookAhead: true, cancellation: token)
       DispatchQueue.main.async { [weak self] in
         guard let self, self.ticket == t else { return }
         if rows?.isEmpty == true, o > 0 {
-          self.offset -= 20
+          self.offset -= Store.pageSize
           self.last = true
           self.reload()
           return
         }
         self.loaded = true
-        self.items = rows ?? []
+        self.items = Array((rows ?? []).prefix(Store.pageSize))
         self.table.reloadData()
         self
           .select(self.last ? self.items.count - 1 : 0)
         self.last = false
         self.arrows[0]
           .isEnabled = o > 0
-        self.arrows[1].isEnabled = self.items.count == 20
+        self.arrows[1].isEnabled = (rows?.count ?? 0) > Store.pageSize
         self.empty.stringValue = rows == nil ? "读取失败" : q.isEmpty ? "还没有复制记录" : "没有匹配的记录"
         self.empty.isHidden = !self.items.isEmpty
       }
@@ -266,7 +281,7 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
         .addSubview(title)
       cell.textField = title
       let time = NSTextField(labelWithString: "")
-      time.frame = NSMakeRect(427, 10, 94, 19)
+      time.frame = NSMakeRect(427, 10, 82, 19)
       time
         .alignment = .right
       time.textColor = .secondaryLabelColor
@@ -306,7 +321,7 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
     return cell
   }
 
-  @objc func clickRow() { choose(table.clickedRow, action: .copy) }
+  @objc func clickRow() { choose(table.clickedRow) }
   func choose(_ index: Int, action: Clipboard.Selection = .paste) {
     guard loaded, items.indices.contains(index) else { return }
     let entry = items[index]
@@ -362,7 +377,7 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
     switch e.keyCode {
     case 53: dismiss()
     case 36, 76: choose(n)
-    case 125: if n == 19 { later() } else { select(n + 1) }
+    case 125: if n == Store.pageSize - 1 { later() } else { select(n + 1) }
     case 126: if n == 0, offset > 0 { earlier() } else { select(n - 1) }
     default: super.sendEvent(e)
     }

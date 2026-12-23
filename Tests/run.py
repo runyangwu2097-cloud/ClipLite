@@ -112,6 +112,20 @@ def functional():
     send("click")
     send("verifyImage")
     send("clear")
+    for i in range(20):
+        send(f"text boundary{i}", i + 1)
+    assert send("show").split()[1] == "20"
+    send("paging", "00")
+    send("close")
+    send("text extra", 21)
+    assert send("show").split()[1] == "20"
+    send("paging", "01")
+    assert send("page 20").split()[1] == "1"
+    send("paging", "10")
+    assert send("search boundary").split()[1] == "20"
+    send("paging", "00")
+    send("close")
+    send("clear")
     send("settings")
     time.sleep(0.4)
     send("shot")

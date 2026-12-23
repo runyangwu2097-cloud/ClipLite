@@ -74,7 +74,7 @@ final class Clipboard {
             app.notice("写入失败")
             return
           }
-          // A click completes with the clipboard write, regardless of accessibility access.
+          // Explicit copy never sends a paste event.
           if action == .copy {
             if !isolated { app.notice("已复制") }
             return

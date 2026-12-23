@@ -115,6 +115,20 @@ func run(_ a: [String]) {
   case "close":
     app.panel?.dismiss()
     answer()
+  case "hover":
+    guard let p = app.panel,
+      let row = p.table.rowView(atRow: 2, makeIfNecessary: true) as? HoverRow
+    else { answer("ERROR"); return }
+    row.hovered = true
+    answer()
+  case "paging":
+    guard let p = app.panel else { answer("INTERRUPTED"); return }
+    if !p.arrows[1].isEnabled {
+      let row = p.table.selectedRow
+      p.later()
+      guard p.loaded, p.table.selectedRow == row else { answer("ERROR"); return }
+    }
+    answer(p.arrows.map { $0.isEnabled ? "1" : "0" }.joined())
   case "dark":
     app.panel?.appearance = NSAppearance(named: .darkAqua)
     answer()
@@ -157,7 +171,7 @@ func run(_ a: [String]) {
     } else {
       p.choose(0)
     }
-    guard app.panel == nil, clip.lastSelection == (a[0] == "click" ? .copy : .paste) else {
+    guard app.panel == nil, clip.lastSelection == .paste else {
       answer("ERROR")
       return
     }

@@ -127,6 +127,8 @@ final class App: NSObject, NSApplicationDelegate {
             }.tolerance = 0.08
           #if TEST
             testInput()
+          #else
+            if CommandLine.arguments.contains("--show-history") { self.toggle() }
           #endif
         }
       } catch {
