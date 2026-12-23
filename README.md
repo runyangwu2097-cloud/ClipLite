@@ -73,6 +73,12 @@ The installer checks permissions, quits the old process, replaces the app in pla
 
 To build without installing, run `./scripts/build`, then `./scripts/package-check`. The only artifact is `dist/ClipLite-arm64.zip`. It contains your local developer signature and is for private use only. Keep it out of public repositories and releases. Run `python3 Tests/deploy_test.py` to test the deployment logic.
 
+## Publishing a GitHub release
+
+After pushing the release commit to main, prepare release notes in `.build/release-notes.md` and run `./scripts/release --notes .build/release-notes.md`. This publishes the public ZIP and SHA-256 file, checks the tag and downloaded contents, and runs package validation. After successful verification it removes recognized ClipLite ZIPs up to the released version, including local development archives, and their matching checksums from `dist/`. It leaves installed apps and permissions untouched.
+
+If the upload succeeded but verification failed, keep the files and run `./scripts/release --verify-only` on the same commit. Test offline with `python3 Tests/release_test.py`.
+
 ## Testing
 
 Use Python 3.10 or later, a logged-in graphical desktop, and vmmap. Tests use a separate database, a private pasteboard, and synthetic images. They never send paste events to other apps. The functional suite briefly registers ⌘⇧F19 to check conflicts. Panel tests take focus, so use an idle test account and run commands sequentially.

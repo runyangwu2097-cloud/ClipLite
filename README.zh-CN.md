@@ -64,6 +64,12 @@ ClipLite 是 Apple Silicon Mac 上的本地剪贴板管理器。它常驻菜单�
 
 只打包可运行 `./scripts/build`，用 `./scripts/package-check` 验证。唯一产物 `dist/ClipLite-arm64.zip` 含本机开发者签名，仅供个人使用，不上传至公开仓库或 Releases。验证部署逻辑可运行 `python3 Tests/deploy_test.py`。
 
+## 发布 GitHub Release
+
+将发布提交推送到 main，在 `.build/release-notes.md` 准备好发布说明后，执行 `./scripts/release --notes .build/release-notes.md`。脚本发布公开 ZIP 和 SHA-256 文件，核对标签指向、回下载内容、校验值和安装包结构。全部通过后，仅清理 `dist/` 中当前及更早版本的 ClipLite 安装包（含本机开发包）和配套校验文件，不触碰已安装应用及系统权限。
+
+若上传成功但校验未通过，在原提交上运行 `./scripts/release --verify-only` 重试，不重复发布。离线测试命令为 `python3 Tests/release_test.py`。
+
 ## 验证
 
 需要 Python 3.10+、已登录的图形桌面和可用的 vmmap。测试创建独立数据库、专用剪贴板和合成图片，不向其他应用发送粘贴事件。功能测试会短暂注册 ⌘⇧F19 检查冲突。浮窗测试会切换前台，请使用空闲测试账户，按顺序执行。
