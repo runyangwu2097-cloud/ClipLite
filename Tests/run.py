@@ -302,9 +302,35 @@ def run(case):
                 send("png input")
             for i in range(10):
                 send("show")
-                send("search hour")
+                assert send("search hour").split()[1] == "20"
                 send("paste")
-            print("hour", hour + 1, "sent 55 retained", send("count"))
+            retained = min((hour + 1) * 50, 1000) + min((hour + 1) * 5, 100)
+            send("count", retained)
+            print(
+                "hour",
+                hour + 1,
+                time.ctime(),
+                "sent 55 retained",
+                retained,
+                "cumulative evictions",
+                (hour + 1) * 55 - retained,
+            )
+            with sqlite3.connect(root / "history.sqlite") as db:
+                assert (
+                    db.execute(
+                        "SELECT count(*) FROM items WHERE body LIKE ? ESCAPE '!'",
+                        (f"hour{hour}!_%",),
+                    ).fetchone()[0]
+                    == 50
+                )
+                originals = db.execute(
+                    "SELECT id FROM items WHERE kind!='text' ORDER BY id DESC LIMIT 5"
+                ).fetchall()
+                assert len(originals) == 5
+                for i, (image_id,) in enumerate(reversed(originals)):
+                    assert (
+                        root / "Images" / f"{image_id}.original"
+                    ).read_bytes() == png(hour * 5 + i)
             hourly.append(stable(f"hour{hour + 1}"))
             time.sleep(max(0, 3600 - time.monotonic() + start))
         print(
@@ -319,6 +345,11 @@ def run(case):
 
 fast = "--diagnostic" in sys.argv
 for case in [v for v in sys.argv[1:] if v.startswith("P")] or ["functional"]:
+    if case == "P09":
+        subprocess.run(["scripts/package-check"], check=True)
+        continue
+    if case != "functional" and not re.fullmatch("P0[1-8]", case):
+        raise SystemExit(f"Unknown scenario {case}")
     for n in range(1 if fast or case in ("functional", "P07") else 3):
         print(
             case,
