@@ -12,7 +12,7 @@ def png(n,w=3840,h=2160):
 def session(folder):
     global proc,root
     root=Path(folder)
-    proc=subprocess.Popen(['.build/ClipLiteTest'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,env=dict(os.environ,CLIP_TEST=folder))
+    proc=subprocess.Popen([os.getenv('CLIP_RUNNER','.build/ClipLiteTest')],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,env=dict(os.environ,CLIP_TEST=folder))
     try:
         print(proc.stdout.readline().strip(),proc.pid)
         yield
