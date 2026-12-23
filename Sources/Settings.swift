@@ -67,9 +67,12 @@ final class Settings: NSWindow {
     add(NSBox.separator(), 24, 150, 386)
     add(stats, 26, 118, 390)
     add(NSButton(title: "释放缓存", target: self, action: #selector(purge)), 24, 80, 115)
-    add(NSButton(title: "打开辅助功能设置", target: self, action: #selector(access)), 154, 80, 190)
-    add(NSTextField(labelWithString: "未授权时只复制，请使用 ⌘V 粘贴。"), 26, 31, 380)
+    add(NSButton(title: "辅助功能设置", target: self, action: #selector(access)), 148, 80, 125)
+    add(NSButton(title: "截屏权限设置", target: self, action: #selector(screenSettings)), 282, 80, 128)
+    add(NSTextField(labelWithString: "未授权辅助功能时只复制，请使用 ⌘V 粘贴。"), 26, 31, 380)
   }
+
+  @objc private func screenSettings() { ScreenAccess.openSettings() }
 
   func show() {
     NSApp.activate(ignoringOtherApps: true)

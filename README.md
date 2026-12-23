@@ -61,6 +61,8 @@ open dist/ClipLite.app
 
 The build uses `swiftc -O -whole-module-optimization`, iconutil, codesign, and ditto. It produces `dist/ClipLite.app` and `dist/ClipLite-arm64.zip`. Packaging and signature verification run in a temporary directory. Cloud storage providers can add Finder metadata to the app bundle. If strict verification reports a resource fork, extract the verified ZIP into a local Applications folder.
 
+For local updates, set `CLIPLITE_LOCAL_IDENTITY` to the same Apple Development signing identity when running `scripts/build`. Install the resulting app at the same path. The ZIP stays ad hoc signed. After switching signing identities, open Settings → 截屏权限设置, enable the installed copy, then quit and reopen ClipLite.
+
 ## Testing
 
 Use Python 3.10 or later, a logged-in graphical desktop, and vmmap. Tests use a separate database, a private pasteboard, and synthetic images. They never send paste events to other apps. The functional suite briefly registers ⌘⇧F19 to check conflicts. Panel tests take focus, so use an idle test account and run commands sequentially.

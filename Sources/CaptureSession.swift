@@ -2,6 +2,29 @@ import AppKit
 import Carbon
 import UniformTypeIdentifiers
 import Vision
+import ScreenCaptureKit
+
+struct ScreenAccess {
+  private(set) var denied = false
+
+  enum Response { case explain, reminder, failed }
+  mutating func response(to error: Error) -> Response {
+    let failure = error as NSError
+    guard failure.domain == SCStreamError.errorDomain,
+          failure.code == SCStreamError.Code.userDeclined.rawValue else { return .failed }
+    return recordDenial() ? .explain : .reminder
+  }
+
+  mutating func recordDenial() -> Bool {
+    defer { denied = true }
+    return !denied
+  }
+
+  static func openSettings() {
+    NSWorkspace.shared.open(
+      URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
+  }
+}
 
 final class CaptureSession: NSObject {
   var source: ScreenSource?
@@ -23,22 +46,29 @@ final class CaptureSession: NSObject {
   var busy = false
   var active: Bool { app.shot === self }
 
+  private func explainAccess() {
+    let alert = NSAlert()
+    alert.messageText = "ClipLite 没有截屏权限"
+    alert.informativeText = "请在「隐私与安全性 → 屏幕与系统录音」中启用当前的 ClipLite，然后退出并重新打开应用。"
+    alert.addButton(withTitle: "打开系统设置")
+    alert.addButton(withTitle: "取消")
+    if alert.runModal() == .alertFirstButtonReturn { ScreenAccess.openSettings() }
+  }
+
   func start(long: Bool) {
-    guard CGPreflightScreenCaptureAccess() else {
+    // Gate retries only after a real denial. A fresh session uses ScreenCaptureKit directly.
+    if app.screenAccess.denied && !CGPreflightScreenCaptureAccess() {
       cancel()
-      let alert = NSAlert()
-      alert.messageText = "允许 ClipLite 截屏"
-      alert.informativeText = "请在「隐私与安全性 → 屏幕与系统录音」中启用 ClipLite。系统如有提示，请退出并重新打开应用。"
-      alert.addButton(withTitle: "打开系统设置")
-      alert.addButton(withTitle: "取消")
-      if alert.runModal() == .alertFirstButtonReturn {
-        CGRequestScreenCaptureAccess()
-        NSWorkspace.shared.open(
-          URL(
-            string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!
-        )
-      }
+      app.notice("请检查截屏权限")
       return
+    }
+    if #unavailable(macOS 14) {
+      if !CGPreflightScreenCaptureAccess() && !CGRequestScreenCaptureAccess() {
+        cancel()
+        _ = app.screenAccess.recordDenial()
+        app.notice("请检查截屏权限")
+        return
+      }
     }
     guard
       let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) })
@@ -55,11 +85,16 @@ final class CaptureSession: NSObject {
       do {
         let photo = try await src.read(src.bounds)
         guard let self, self.active else { return }
+        app.screenAccess = ScreenAccess()
         self.present(photo, on: screen)
       } catch {
         guard let self, self.active else { return }
         self.cancel()
-        app.alert("无法读取屏幕，请检查屏幕录制权限并重新打开 ClipLite。")
+        switch app.screenAccess.response(to: error) {
+        case .explain: self.explainAccess()
+        case .reminder: app.notice("请检查截屏权限")
+        case .failed: app.notice("截屏失败，请重试")
+        }
       }
     }
   }

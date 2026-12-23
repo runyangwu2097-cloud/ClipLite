@@ -1,4 +1,5 @@
 import AppKit
+import ScreenCaptureKit
 
 private func require(_ condition: Bool, _ message: String) throws {
   if !condition {
@@ -7,6 +8,12 @@ private func require(_ condition: Bool, _ message: String) throws {
   }
 }
 func screenChecks() throws {
+  var access = ScreenAccess()
+  let refusal = NSError(domain: SCStreamError.errorDomain, code: SCStreamError.Code.userDeclined.rawValue)
+  try require(access.response(to: CaptureFailure.unavailable) == .failed && !access.denied, "display missing")
+  try require(access.response(to: refusal) == .explain, "first denial")
+  try require(access.response(to: refusal) == .reminder, "no repeated alert")
+  try require(access.response(to: CaptureFailure.invalid) == .failed, "unrelated failure after denial")
   let items = app.status.menu!.items.filter { !$0.isSeparatorItem }
   try require(items.count == 8 && items.allSatisfy { $0.image != nil }, "menu images")
   try require(items[2].keyEquivalent == "a" && items[3].keyEquivalent == "x"

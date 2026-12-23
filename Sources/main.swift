@@ -11,6 +11,10 @@ if CommandLine.arguments.dropFirst().first == "--decode-stream" {
 #else
   let isolated = false
 #endif
+if !isolated && CommandLine.arguments.contains("--check-screen-access") {
+  print(CGPreflightScreenCaptureAccess() ? "granted" : "not-confirmed")
+  exit(0)
+}
 let root =
   isolated
   ? URL(
@@ -25,6 +29,7 @@ final class App: NSObject, NSApplicationDelegate {
   let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
   var panel: Panel?
   var historyItem: NSMenuItem?
+  var screenAccess = ScreenAccess()
   var shot: CaptureSession?
   var pins = [NSPanel]()
   lazy var settings = Settings()

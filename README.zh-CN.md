@@ -52,6 +52,8 @@ open dist/ClipLite.app
 
 构建使用 `swiftc -O -whole-module-optimization` 和系统 iconutil、codesign、ditto。生成 `dist/ClipLite.app` 和 `dist/ClipLite-arm64.zip`。云盘同步目录可能给 .app 附加 Finder 元数据，因此打包和签名校验在临时目录完成。若严格校验提示资源分叉，请使用已校验的 ZIP 解压到本地应用目录。
 
+本机更新时，可设置环境变量 `CLIPLITE_LOCAL_IDENTITY` 指定同一 Apple Development 签名身份运行 `scripts/build`，将生成的 .app 安装到固定位置。ZIP 仍为临时签名。切换签名后如需重新授权，在「设置 → 截屏权限设置」启用当前副本，然后退出并重新打开 ClipLite。
+
 ## 验证
 
 需要 Python 3.10+、已登录的图形桌面和可用的 vmmap。测试创建独立数据库、专用剪贴板和合成图片，不向其他应用发送粘贴事件。功能测试会短暂注册 ⌘⇧F19 检查冲突。浮窗测试会切换前台，请使用空闲测试账户，按顺序执行。

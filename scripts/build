@@ -19,3 +19,8 @@ ditto -c -k --norsrc --keepParent "$app" "$tmp/ClipLite-arm64.zip"
 ditto -x -k "$tmp/ClipLite-arm64.zip" "$tmp/check"
 codesign --verify --deep --strict "$tmp/check/ClipLite.app"
 mv "$tmp/ClipLite-arm64.zip" dist/
+# Keep personal signing identities out of the distributable ZIP.
+if [ -n "${CLIPLITE_LOCAL_IDENTITY:-}" ]; then
+  codesign --force --timestamp=none --sign "$CLIPLITE_LOCAL_IDENTITY" dist/ClipLite.app
+  codesign --verify --deep --strict dist/ClipLite.app
+fi
