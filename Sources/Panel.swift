@@ -28,7 +28,7 @@ final class Panel:NSPanel,NSTableViewDataSource,NSTableViewDelegate,NSSearchFiel
     NSApp.activate(ignoringOtherApps:true);makeKeyAndOrderFront(nil);makeFirstResponder(search);reload()
  }
  override func resignKey(){super.resignKey();if app.panel===self{dismiss()}}
- func dismiss(){ticket+=1;app.panel=nil;orderOut(nil);items=[];table.reloadData()}
+ func dismiss(){pending?.cancel();previews.purge();ticket+=1;app.panel=nil;orderOut(nil);items=[];table.reloadData()}
  func controlTextDidChange(_ obj:Notification){offset=0;reload()}
  var pending:DispatchWorkItem?
  func reload(){
@@ -63,6 +63,8 @@ final class Panel:NSPanel,NSTableViewDataSource,NSTableViewDelegate,NSSearchFiel
     let item=items[row],link=item.title.hasPrefix("http")
     cell.textField?.stringValue=(item.pinned ? "📌 ":"")+item.title
     cell.imageView?.image=NSImage(systemSymbolName:link ? "link":"text.alignleft",accessibilityDescription:nil)
+    cell.imageView?.identifier=nil
+    if item.kind != "text",let icon=cell.imageView{icon.image=NSImage(systemSymbolName:"photo",accessibilityDescription:nil);previews.load(item.id,icon)}
     let age=max(0,Int(Date().timeIntervalSince1970-item.time))
     (cell.viewWithTag(8) as? NSTextField)?.stringValue=age<60 ? "刚刚":age<3600 ? "\(age/60) 分钟前":age<86400 ? "\(age/3600) 小时前":"\(age/86400) 天前"
     return cell
@@ -76,7 +78,7 @@ final class Panel:NSPanel,NSTableViewDataSource,NSTableViewDelegate,NSSearchFiel
         if let i=Int(e.charactersIgnoringModifiers ?? ""),(1...9).contains(i){choose(i-1);return}
         if [35,51].contains(e.keyCode),items.indices.contains(n){
             let id=items[n].id,query=e.keyCode==35 ? "UPDATE items SET pin=1-pin WHERE id=?":"DELETE FROM items WHERE id=?"
-            worker.async{do{try store.sql(query,[id])}catch{DispatchQueue.main.async{app.notice("操作失败")}}};reload();return
+            worker.async{do{try store.sql(query,[id]);try store.clean()}catch{DispatchQueue.main.async{app.notice("操作失败")}}};reload();return
         }
     }
     switch e.keyCode{

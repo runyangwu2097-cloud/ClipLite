@@ -18,6 +18,12 @@ final class App:NSObject,NSApplicationDelegate {
     return true
  }
  func applicationDidFinishLaunching(_ notification:Notification){
+    pressure.setEventHandler{[weak self] in
+        previews.pressure=self?.pressure.data.contains(.normal) != true
+        previews.purge()
+    }
+    pressure.resume()
+    Timer.scheduledTimer(withTimeInterval:3600,repeats:true){_ in worker.async{do{try store.clean()}catch{DispatchQueue.main.async{app.notice("清理失败")}}}}
     status.button?.image=NSImage(systemSymbolName:"clipboard",accessibilityDescription:"ClipLite")
     let menu=NSMenu()
     status.menu=menu
@@ -32,6 +38,7 @@ final class App:NSObject,NSApplicationDelegate {
     worker.async {
         do { try store.open()
             DispatchQueue.main.async { self.clip.reset()
+                if store.missing {self.notice("部分图片缺失")}
                 Timer.scheduledTimer(withTimeInterval:0.5,repeats:true){[weak self] _ in self?.clip.poll()}.tolerance=0.08
                 if isolated { self.toggle();self.toggle();print("OK");exit(0) } }
         } catch { DispatchQueue.main.async { self.alert(); if isolated {exit(1)} } }
@@ -45,6 +52,7 @@ final class App:NSObject,NSApplicationDelegate {
     let p=Panel(contentRect:NSMakeRect(0,0,560,440),styleMask:[.borderless],backing:.buffered,defer:false)
     panel=p;p.present()
  }
+ let pressure=DispatchSource.makeMemoryPressureSource(eventMask:[.warning,.critical,.normal],queue:.main)
  let clip=Clipboard()
  func notice(_ s:String){
     status.button?.title=s
@@ -59,7 +67,7 @@ final class App:NSObject,NSApplicationDelegate {
             let a=NSAlert();a.messageText=sender.title+" "+count+" 条？";a.addButton(withTitle:"取消");a.addButton(withTitle:"清除")
             if a.runModal() == .alertSecondButtonReturn {
                 self.panel?.dismiss();self.clip.reset()
-                worker.async{do{try store.sql("DELETE FROM items"+filter)}catch{DispatchQueue.main.async{self.alert()}}}
+                worker.async{do{try store.sql("DELETE FROM items"+filter);try store.collect()}catch{DispatchQueue.main.async{self.alert()}}}
             }
         }
     }
