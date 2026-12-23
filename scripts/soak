@@ -16,8 +16,18 @@ case "${1:-status}" in
         if running; then echo "Already running: $pid"; exit 1; fi
         swiftc -target arm64-apple-macosx13.0 -O -whole-module-optimization -D TEST Sources/*.swift Tests/*.swift -o .build/soak/ClipLiteSoak
         if test -f "$log"; then mv "$log" ".build/soak/run-$(date +%s).log"; fi
-        CLIP_RUNNER=.build/soak/ClipLiteSoak nohup python3 -u Tests/run.py P07 </dev/null >"$log" 2>&1 &
-        echo "$!" >"$pidfile"
+        python3 - "$pidfile" "$log" <<'PYTHON'
+import os, subprocess, sys
+from pathlib import Path
+with open(sys.argv[2], "wb") as log:
+    runner = subprocess.Popen(
+        [sys.executable, "-u", "Tests/run.py", "P07"],
+        env=dict(os.environ, CLIP_RUNNER=".build/soak/ClipLiteSoak"),
+        stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+        start_new_session=True,
+    )
+    Path(sys.argv[1]).write_text(str(runner.pid)+"\n")
+PYTHON
         echo "Started P07; see scripts/soak status"
         ;;
     stop)

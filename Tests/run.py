@@ -303,9 +303,18 @@ def run(case):
                 (root / "input").write_bytes(png(hour * 5 + i))
                 send("png input")
             for i in range(10):
-                send("show")
-                assert send("search hour").split()[1] == "20"
-                send("paste")
+                for attempt in range(5):
+                    try:
+                        send("show")
+                        assert send("search hour").split()[1] == "20"
+                        send("paste")
+                        break
+                    except InterruptedError:
+                        print("Interrupted before paste", hour + 1, i + 1, attempt + 1)
+                        send("close")
+                        if attempt == 4:
+                            raise
+                        time.sleep(2)
             retained = min((hour + 1) * 50, 1000) + min((hour + 1) * 5, 100)
             send("count", retained)
             print(
