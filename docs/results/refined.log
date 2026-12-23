@@ -1,0 +1,21 @@
+P04 1 Wed Dec 23 09:23:00 2026 fc9ec3b 1
+READY 2.0 5992
+cold 1797988981.065094 12.1 12.1 ['0K(0%)']
+B 1797988981.815205 20.0 20.4 ['0K(0%)']
+text sent, retained 1000
+capture 1797988990.133207 24.0 25.9 ['0K(0%)']
+PNG sent, retained 100
+2026-12-23 09:23:10.256 refined[5992:23605475] TSM AdjustCapsLockLEDForKeyTransitionHandling - _ISSetPhysicalKeyboardCapsLockLED Inhibit
+2026-12-23 09:23:10.269 refined[5992:23605475] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+browse 1797988991.0132139 32.4 34.2 ['0K(0%)']
+Traceback (most recent call last):
+  File "<project>/Tests/run.py", line 134, in <module>
+    else:run(case)
+         ^^^^^^^^^
+  File "<project>/Tests/run.py", line 95, in run
+    send('show');send('scroll');send('search 测试');send('close')
+                                ^^^^^^^^^^^^^^^^^^^
+  File "<project>/Tests/run.py", line 28, in send
+    assert result and result!='ERROR' and (expect is None or str(expect)==result),(line[:15],expect,result)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ('search 测试', None, 'ERROR')
