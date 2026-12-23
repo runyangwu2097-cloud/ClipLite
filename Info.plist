@@ -1,6 +1,7 @@
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>cloud.runyangwu2097.ClipLite</string>
 <key>CFBundleExecutable</key><string>ClipLite</string>
+<key>CFBundleIconFile</key><string>ClipLite.icns</string>
 <key>CFBundleName</key><string>ClipLite</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>1</string>

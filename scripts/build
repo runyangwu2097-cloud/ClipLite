@@ -5,6 +5,9 @@ trap 'rm -rf "$tmp"' EXIT
 app="$tmp/ClipLite.app"
 mkdir -p "$app/Contents/MacOS"
 cp Info.plist "$app/Contents/"
+mkdir -p "$tmp/App.iconset" "$app/Contents/Resources"
+swift scripts/Icon.swift "$tmp/App.iconset"
+iconutil -c icns "$tmp/App.iconset" -o "$app/Contents/Resources/ClipLite.icns"
 swiftc -target arm64-apple-macosx13.0 -O -whole-module-optimization Sources/*.swift -o "$app/Contents/MacOS/ClipLite"
 strip -x "$app/Contents/MacOS/ClipLite"
 xattr -cr "$app"
@@ -12,3 +15,7 @@ codesign --force -s - "$app"
 codesign -v "$app"
 mkdir -p dist
 ditto --norsrc "$app" dist/ClipLite.app
+ditto -c -k --norsrc --keepParent "$app" "$tmp/ClipLite-arm64.zip"
+ditto -x -k "$tmp/ClipLite-arm64.zip" "$tmp/check"
+codesign --verify --deep --strict "$tmp/check/ClipLite.app"
+mv "$tmp/ClipLite-arm64.zip" dist/

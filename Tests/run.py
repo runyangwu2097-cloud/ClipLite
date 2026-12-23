@@ -35,9 +35,15 @@ def functional():
     send('png input',4)
     send('show');time.sleep(.3);send('shot')
     Path('.build/shot.png').write_bytes((root/'shot.png').read_bytes())
+    send('dark');time.sleep(.25);send('shot')
+    Path('.build/dark.png').write_bytes((root/'shot.png').read_bytes())
     assert send('search 上午').split()[1]=='1'
     send('paste');send('count',4);send('ordinary');send('count',1);send('clear');send('count',0)
     assert not list((root/'Images').iterdir())
+    send('multiline',1);send('show');send('paste');send('verifyText')
+    send('png input',2);send('show');send('paste');send('verifyImage')
+    send('clear');send('settings');time.sleep(.4);send('shot')
+    Path('.build/settings.png').write_bytes((root/'shot.png').read_bytes())
     print('functional OK')
 
 def sample(label):
@@ -92,7 +98,17 @@ def run(case):
     if case=='P04':
         for k in range(10):
             for i in range(100):
-                send('show');send('scroll');send('search 测试');send('close')
+                for attempt in range(4):
+                    try:
+                        assert len(send('show').split())==3
+                        send('scroll')
+                        assert len(send('search 测试').split())==3
+                        send('close')
+                        break
+                    except AssertionError:
+                        print('interrupted cycle',k,i,attempt)
+                        send('close')
+                        if attempt==3:raise
             stable('batch'+str(k+1))
     if case=='P05':
         send('pin');send('clear');send('count',0)
@@ -106,6 +122,7 @@ def run(case):
             elapsed,count,_=send('search '+q).split()
             assert int(count)==(0 if q=='missing' else 20)
             searches.append(float(elapsed));send('close')
+        send('show');send('rapid');send('close')
         for name,values in [('open',opens),('search',searches)]:
             print(name,values,'p50 p95 max',statistics.median(values),sorted(values)[94],max(values))
     if case=='P08':

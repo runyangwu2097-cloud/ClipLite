@@ -60,8 +60,15 @@ func run(_ a: [String]) {
   case "close":
     app.panel?.dismiss()
     answer()
+  case "dark":
+    app.panel?.appearance = NSAppearance(named: .darkAqua)
+    answer()
+  case "settings":
+    app.preferences()
+    answer()
   case "shot":
-    let view = app.panel!.contentView!
+    let view = (app.panel?.contentView ?? app.settings.contentView)!
+
     let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
     view.cacheDisplay(in: view.bounds, to: rep)
     try! rep.representation(using: .png, properties: [:])!
@@ -81,6 +88,30 @@ func run(_ a: [String]) {
       clip.poll()
       answer(clip.busy ? "ERROR" : "OK")
     }
+  case "verifyText":
+    let editor = NSTextView()
+    editor.isRichText = false
+    let success = editor.readSelection(from: b, type: .string)
+    answer(success && editor.string == "第一行\n  let a = 42\t🌿" ? "OK" : "ERROR")
+  case "verifyImage":
+    let image = NSImage(pasteboard: b)
+    let original = try! Data(contentsOf: root.appendingPathComponent("input"))
+    answer(
+      image?.representations.first?.pixelsWide == 3840
+        && image?.representations.first?.pixelsHigh == 2160 && b.data(forType: .png) == original
+        ? "OK" : "ERROR")
+  case "rapid":
+    guard let panel = app.panel else {
+      answer("ERROR")
+      return
+    }
+    for query in ["Swift", "中文", "func", "test_9999()"] {
+      panel.search.stringValue = query
+      panel.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+    }
+    waitUntil({ panel.loaded || app.panel == nil }) {
+      answer(panel.items.first?.title.contains("test_9999()") == true ? "OK" : "ERROR")
+    }
   case "lock":
     app.sleepNow()
     answer()
@@ -91,7 +122,7 @@ func run(_ a: [String]) {
     clip.paused.toggle()
     clip.reset()
     answer()
-  case "text", "png", "secret", "burst", "race":
+  case "text", "multiline", "png", "secret", "burst", "race":
     for i in 0..<(a[0] == "burst" ? 100 : 1) {
       b.clearContents()
       if a[0] == "png" {
@@ -102,7 +133,9 @@ func run(_ a: [String]) {
         _ = b.setString("fallback", forType: .string)
       } else {
         if a[0] == "secret" { b.setData(Data(), forType: .init("org.nspasteboard.ConcealedType")) }
-        b.setString(a[0] == "burst" ? "burst\(i)" : a[1], forType: .string)
+        b.setString(
+          a[0] == "multiline" ? "第一行\n  let a = 42\t🌿" : a[0] == "burst" ? "burst\(i)" : a[1],
+          forType: .string)
       }
     }
     clip.poll()
