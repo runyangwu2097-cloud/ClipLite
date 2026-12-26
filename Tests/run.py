@@ -122,6 +122,18 @@ def functional():
         send("close")
     send("language system")
     send("show")
+    for category, expected in [(1, 1), (2, 3), (4, 1), (3, 1), (0, 4)]:
+        send(f"category {category}", expected)
+        send("preview", "image" if category == 3 else "text")
+    send("previewNext", "OK")
+    send("category 4", 1)
+    assert send("search git").split()[1] == "0"
+    send("category 2", 1)
+    send("close")
+    for action in (5, 7):
+        send("show")
+        send(f"historyAction {action}", "OK")
+    send("show")
     send("navigation")
     send("show")
     time.sleep(0.3)
@@ -147,6 +159,10 @@ def functional():
     send("show")
     send("click")
     send("verifyImage")
+    send("clear")
+    send("ocrFixture")
+    send("show")
+    send("historyAction 4", "OK")
     send("clear")
     for i in range(20):
         send(f"text boundary{i}", i + 1)

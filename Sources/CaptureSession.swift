@@ -99,7 +99,7 @@ final class CaptureSession: NSObject {
       }
     }
   }
-  func present(_ image: CGImage, on screen: NSScreen) {
+  func present(_ image: CGImage, on screen: NSScreen, editor: Bool = false) {
     let p = CapturePanel(
       contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
     p.isReleasedWhenClosed = false
@@ -116,9 +116,15 @@ final class CaptureSession: NSObject {
     canvas.session = self
     p.contentView = canvas
     window = p
-    canvas.setPhoto(image)
+    canvas.setPhoto(image, editor: editor)
     focus()
   }
+  // Direct history actions have no editor to return to after a modal dialog.
+  private func restoreEditor() {
+    guard active else { return }
+    if window == nil { cancel() } else { focus() }
+  }
+
   func focus() {
     NSApp.activate(ignoringOtherApps: true)
     window?.makeKeyAndOrderFront(nil)
@@ -148,7 +154,7 @@ final class CaptureSession: NSObject {
     alert.window.level = .screenSaver
     alert.window.initialFirstResponder = field
     let ok = alert.runModal() == .alertFirstButtonReturn
-    if active { focus() }
+    restoreEditor()
     return ok && !field.stringValue.isEmpty ? field.stringValue : nil
   }
 
@@ -174,7 +180,7 @@ final class CaptureSession: NSObject {
     alert.messageText = message
     alert.window.level = .screenSaver
     alert.runModal()
-    if active { focus() }
+    restoreEditor()
   }
   func copy() {
     export { [weak self] data in
@@ -197,7 +203,7 @@ final class CaptureSession: NSObject {
     dialog.nameFieldStringValue = "ClipLite-" + String(Int(Date().timeIntervalSince1970)) + ".png"
     dialog.level = .screenSaver
     guard dialog.runModal() == .OK, let url = dialog.url, active else {
-      if active { focus() }
+      restoreEditor()
       return
     }
     export { [weak self] bytes in
@@ -220,6 +226,7 @@ final class CaptureSession: NSObject {
   }
   func recognize() {
     guard !busy, let image = canvas.output() else { return }
+    let sequence = app.clip.board.changeCount
     busy = true
     queue.async { [weak self] in
       let request = VNRecognizeTextRequest()
@@ -237,6 +244,10 @@ final class CaptureSession: NSObject {
           return
         }
         let board = app.clip.board
+        guard board.changeCount == sequence else {
+          self.failure(L("剪贴板已变化，取消写入"))
+          return
+        }
         board.clearContents()
         if board.setString(text, forType: .string) {
           self.cancel()

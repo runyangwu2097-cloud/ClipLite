@@ -3,6 +3,20 @@ import Foundation
 import SQLite3
 
 enum Failure: Error { case disk, limit, invalid }
+enum HistoryFilter: Int, CaseIterable {
+  case all, pinned, text, images, links
+
+  var predicate: String {
+    switch self {
+    case .all: return "1"
+    case .pinned: return "pin=1"
+    case .text: return "kind='text'"
+    case .images: return "kind!='text'"
+    case .links: return "kind='text' AND (title LIKE 'http://%' OR title LIKE 'https://%')"
+    }
+  }
+}
+
 final class Store {
   private let decoder = Decoder()
   var db: OpaquePointer?
@@ -210,7 +224,7 @@ final class Store {
   static let pageSize = 20
   func page(
     _ q: String = "", _ offset: Int = 0, lookAhead: Bool = false,
-    cancellation: Progress = Progress(totalUnitCount: 1)
+    category: HistoryFilter = .all, cancellation: Progress = Progress(totalUnitCount: 1)
   ) throws -> [Entry] {
     sqlite3_progress_handler(
       db, 300,
@@ -228,9 +242,9 @@ final class Store {
       + q.map { ["%", "_", "!"].contains($0) ? "!" + String($0) : String($0) }
       .joined(separator: "%") + "%"
     let filter =
-      q.isEmpty ? "" : " WHERE body LIKE ? ESCAPE '!' ORDER BY instr(lower(body),lower(?))=0,"
+      q.isEmpty ? " ORDER BY" : " AND body LIKE ? ESCAPE '!' ORDER BY instr(lower(body),lower(?))=0,"
     try sql(
-      "SELECT id,kind,title,pin,stamp FROM items" + (q.isEmpty ? " ORDER BY" : filter)
+      "SELECT id,kind,title,pin,stamp FROM items WHERE " + category.predicate + filter
         + " pin DESC,stamp DESC,id DESC LIMIT ? OFFSET ?",
       (q.isEmpty ? [] : [pattern, q]) + [String(Self.pageSize + (lookAhead ? 1 : 0)), String(offset)]
     ) { result.append(Entry($0)) }

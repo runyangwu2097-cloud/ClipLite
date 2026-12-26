@@ -49,7 +49,12 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
   }
 
   override var canBecomeKey: Bool { true }
-  let search = NSSearchField(), table = NSTableView(), scroll = NSScrollView()
+  let search = NSSearchField(), table = HistoryTable(), scroll = NSScrollView()
+  let categories = NSSegmentedControl(labels: [L("全部"), L("已固定"), L("文字"), L("图片分类"), L("链接")],
+    trackingMode: .selectOne, target: nil, action: nil)
+  let previewHint = NSTextField(labelWithString: "")
+  var detail: NSView?
+  var requestID = 0
   let empty = NSTextField(labelWithString: "")
   var items = [Entry](), offset = 0, ticket = 0
   var target: NSRunningApplication?
@@ -97,7 +102,13 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
     search.placeholderString = L("搜索剪贴板")
     search.delegate = self
     box.addSubview(search)
-    scroll.frame = NSMakeRect(10, 40, 540, 332)
+    categories.frame = NSMakeRect(15, 337, 530, 30)
+    categories.segmentDistribution = .fillEqually
+    categories.selectedSegment = 0
+    categories.target = self
+    categories.action = #selector(filterChanged)
+    box.addSubview(categories)
+    scroll.frame = NSMakeRect(10, 40, 540, 290)
     scroll.hasVerticalScroller = true
     scroll.borderType = .noBorder
     scroll.drawsBackground = false
@@ -125,14 +136,15 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
       .textColor = .secondaryLabelColor
     box.addSubview(empty)
     var x: CGFloat = 22
-    for (index, text) in [L("点击或 ↩ 粘贴"), L("⌘C 复制"), L("⌘P 固定"), L("⌘⌫ 删除"), L("⌘1–9 快选")].enumerated() {
-      let hint = NSTextField(labelWithString: text)
+    for (index, text) in [L("点击或 ↩ 粘贴"), L("⌘C 复制"), L("⌘P 固定"), L("⌘⌫ 删除"), L("空格预览")].enumerated() {
+      let hint = index == 4 ? previewHint : NSTextField(labelWithString: text)
+      hint.stringValue = text
       hint.font = .systemFont(ofSize: 12, weight: index == 0 ? .medium : .regular)
       hint.textColor = index == 0 ? .labelColor : .secondaryLabelColor
       hint.sizeToFit()
       hint.setFrameOrigin(NSPoint(x: x, y: floor(21 - hint.frame.height / 2)))
       box.addSubview(hint)
-      x = hint.frame.maxX + 20
+      x = hint.frame.maxX + 15
     }
     let back = NSButton(
       image: NSImage(systemSymbolName: "chevron.left", accessibilityDescription: L("上一页"))!,
@@ -175,7 +187,16 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
     super.resignKey()
     if app.panel === self { dismiss() }
   }
+  @objc func filterChanged() {
+    offset = 0
+    last = false
+    makeFirstResponder(search)
+    reload()
+  }
+
   func dismiss() {
+    closeDetail()
+    categories.selectedSegment = 0
     cancellation?.cancel()
     pending?.cancel()
     ticket += 1
@@ -220,6 +241,10 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
   var cancellation: Progress?
   var pending: DispatchWorkItem?
   func reload() {
+    closeDetail()
+    previewHint.stringValue = search.stringValue.isEmpty ? L("空格预览") : L("⌥空格预览")
+    previewHint.sizeToFit()
+    let category = HistoryFilter(rawValue: categories.selectedSegment) ?? .all
     loaded = false
     ticket += 1
     let t = ticket
@@ -230,7 +255,7 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
     let token = Progress(totalUnitCount: 1)
     cancellation = token
     let task = DispatchWorkItem { [weak self] in
-      let rows = try? store.page(q, o, lookAhead: true, cancellation: token)
+      let rows = try? store.page(q, o, lookAhead: true, category: category, cancellation: token)
       DispatchQueue.main.async { [weak self] in
         guard let self, self.ticket == t else { return }
         if rows?.isEmpty == true, o > 0 {
@@ -248,7 +273,7 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
         self.arrows[0]
           .isEnabled = o > 0
         self.arrows[1].isEnabled = (rows?.count ?? 0) > Store.pageSize
-        self.empty.stringValue = rows == nil ? L("读取失败") : q.isEmpty ? L("还没有复制记录") : L("没有匹配的记录")
+        self.empty.stringValue = rows == nil ? L("读取失败") : q.isEmpty && category == .all ? L("还没有复制记录") : L("没有匹配的记录")
         self.empty.isHidden = !self.items.isEmpty
       }
     }
@@ -258,6 +283,7 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
 
   func select(_ n: Int) {
     guard items.indices.contains(n) else { return }
+    if detail != nil { closeDetail() } else { requestID += 1 }
     table.selectRowIndexes(IndexSet(integer: n), byExtendingSelection: false)
     table.scrollRowToVisible(n)
   }
@@ -289,7 +315,7 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
       cell.addSubview(time)
     }
     let item = items[row]
-    let link = item.title.hasPrefix("http")
+    let link = ["http://", "https://"].contains { item.title.lowercased().hasPrefix($0) }
     // Earlier versions stored a Chinese prefix with the pixel dimensions.
     let dimensions = item.title.hasPrefix("图片   ") ? String(item.title.dropFirst(5)) : item.title
     let display = item.kind == "text" ? item.title : L("图片") + "   " + dimensions
@@ -339,7 +365,7 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
   }
 
   override func sendEvent(_ e: NSEvent) {
-    if e.type == .scrollWheel, e.momentumPhase.isEmpty, e.phase != .changed {
+    if detail == nil, e.type == .scrollWheel, e.momentumPhase.isEmpty, e.phase != .changed {
       if e.scrollingDeltaY < 0, scroll.contentView.bounds.maxY >= table.bounds.maxY - 1 {
         later()
         return
@@ -356,6 +382,32 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
       return
     }
     let n = table.selectedRow
+    let flags = e.modifierFlags.intersection([.command, .control, .option, .shift])
+    if e.keyCode == 49 && (flags == .option || (flags.isEmpty && (search.stringValue.isEmpty || detail != nil))) {
+      if !e.isARepeat {
+        if detail != nil { closeDetail() } else { perform(.preview, row: n) }
+      }
+      return
+    }
+    if let preview = detail as? ImagePreview, flags.contains(.command) {
+      switch e.keyCode {
+      case 27, 78: preview.zoom(0); return
+      case 24, 69: preview.zoom(1); return
+      case 29, 82: preview.zoom(2); return
+      default: break
+      }
+    }
+    if detail != nil {
+      if e.keyCode == 53 { closeDetail(); makeFirstResponder(search); return }
+      if flags.isEmpty && (e.keyCode == 125 || e.keyCode == 126) {
+        let row = n + (e.keyCode == 125 ? 1 : -1)
+        if items.indices.contains(row) {
+          select(row)
+          perform(.preview, row: row)
+        }
+        return
+      }
+    }
     if e.modifierFlags.contains(.command) {
       if let i = Int(e.charactersIgnoringModifiers ?? ""), (1...9).contains(i) {
         choose(i - 1)
@@ -366,19 +418,7 @@ final class Panel: NSPanel, NSTableViewDataSource, NSTableViewDelegate, NSSearch
         return
       }
       if loaded, [35, 51].contains(e.keyCode), items.indices.contains(n) {
-        let id = items[n].id
-        let query =
-          e.keyCode == 35 ? "UPDATE items SET pin=1-pin WHERE id=?" : "DELETE FROM items WHERE id=?"
-        worker
-          .async {
-            do {
-              try store.sql(query, [id])
-              try store.clean()
-            } catch {
-              DispatchQueue.main.async { app.notice(L("操作失败")) }
-            }
-          }
-        reload()
+        perform(e.keyCode == 35 ? .pin : .delete, row: n)
         return
       }
     }

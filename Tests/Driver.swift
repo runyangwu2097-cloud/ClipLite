@@ -67,6 +67,79 @@ func run(_ a: [String]) {
     app.welcome()
     app.guide.finish()
     answer(!app.awaitingConsent && !app.guide.isVisible && clip.seen == clip.board.changeCount ? "OK" : "ERROR")
+  case "category":
+    guard let p = app.panel else { answer("ERROR"); return }
+    p.categories.selectedSegment = Int(a[1])!
+    p.filterChanged()
+    waitUntil({ p.loaded }) { answer(String(p.items.count)) }
+  case "preview":
+    guard let p = app.panel, p.loaded else { answer("ERROR"); return }
+    let before = b.changeCount
+    let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+      timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: p.windowNumber,
+      context: nil, characters: " ", charactersIgnoringModifiers: " ", isARepeat: false, keyCode: 49)!
+    p.sendEvent(event)
+    waitUntil({ p.detail != nil }) {
+      let image = p.detail is ImagePreview
+      if let preview = p.detail as? ImagePreview {
+        let m = preview.viewport.magnification
+        preview.zoom(1)
+        guard preview.viewport.magnification > m, p.frame.width > 560 else { answer("ERROR"); return }
+        preview.zoom(2)
+      }
+      p.sendEvent(event)
+      answer(p.detail == nil && p.frame.size == NSSize(width: 560, height: 440) && before == b.changeCount ? (image ? "image" : "text") : "ERROR")
+    }
+  case "previewNext":
+    guard let p = app.panel, p.loaded else { answer("ERROR"); return }
+    p.perform(.preview, row: 0)
+    waitUntil({ p.detail != nil }) {
+      let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: p.windowNumber,
+        context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 125)!
+      p.sendEvent(event)
+      waitUntil({ p.detail != nil }) {
+        let ok = p.table.selectedRow == 1 && p.detail is ImagePreview
+        p.closeDetail()
+        answer(ok ? "OK" : "ERROR")
+      }
+    }
+  case "historyAction":
+    guard let p = app.panel, let row = p.items.firstIndex(where: { $0.kind != "text" }),
+          let menu = p.actions(for: row), let action = HistoryAction(rawValue: Int(a[1])!),
+          let index = menu.items.firstIndex(where: { $0.tag == action.rawValue }) else {
+      answer("ERROR"); return
+    }
+    menu.performActionForItem(at: index)
+    if action == .edit {
+      waitUntil({ app.shot?.canvas.longEditor == true }) {
+        let width = app.shot?.canvas.photo?.width
+        app.shot?.cancel()
+        answer(width == 3840 ? "OK" : "ERROR")
+      }
+    } else if action == .desktop {
+      waitUntil({ !app.pins.isEmpty }) {
+        app.pins.first?.close()
+        answer()
+      }
+    } else {
+      waitUntil({ app.panel == nil && app.shot == nil && !clip.busy }) {
+        let text = b.string(forType: .string)?.lowercased() ?? ""
+        answer(text.contains("history") ? "OK" : "ERROR")
+      }
+    }
+  case "ocrFixture":
+    let image = NSImage(size: NSSize(width: 800, height: 240))
+    image.lockFocus()
+    NSColor.white.setFill()
+    NSRect(x: 0, y: 0, width: 800, height: 240).fill()
+    ("History preview" as NSString).draw(at: NSPoint(x: 40, y: 80),
+      withAttributes: [.font: NSFont.systemFont(ofSize: 68), .foregroundColor: NSColor.black])
+    image.unlockFocus()
+    b.clearContents()
+    b.setData(image.tiffRepresentation!, forType: .tiff)
+    clip.poll()
+    waitUntil({ !clip.busy }) { answer() }
   case "navigation":
     guard let p = app.panel else {
       answer("INTERRUPTED")

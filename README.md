@@ -12,7 +12,14 @@ ClipLite is a lightweight clipboard manager and screenshot tool for Apple Silico
 
 ClipLite requires **macOS 13 or later**. The current build targets arm64 and uses Swift, AppKit, SQLite, and system frameworks. See the [performance report](docs/performance-report.md) for the hardware and OS versions tested.
 
-## Getting started with 1.3.0
+## Browse and use history in 1.4.0
+
+- Filter by All, Pinned, Text, Images or Links, then enter a search term. Links are text entries starting with HTTP or HTTPS. Reopening history resets the filter to All.
+- Press Space to preview full text or an image. With a search term, use Option-Space so you can still type spaces. Use the arrow keys to browse the current page and Space or Esc to return.
+- In the enlarged image preview, pinch or use ⌘+ and ⌘− to zoom. Press ⌘0 to fit the image. Tall images open at the top and scroll vertically.
+- Right-click a record to preview, copy, pin or delete it. For images, you can also extract text locally to the clipboard, annotate, pin to the desktop or save as PNG without taking another screenshot.
+
+## Getting started
 
 On a new installation, select **Enable history** in About & Guide to begin recording. Closing the window leaves recording off. Reopen it from the menu bar. Upgrades with an existing history database keep your shortcut and skip setup.
 
