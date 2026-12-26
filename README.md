@@ -12,6 +12,14 @@ ClipLite is a lightweight clipboard manager and screenshot tool for Apple Silico
 
 ClipLite requires **macOS 13 or later**. The current build targets arm64 and uses Swift, AppKit, SQLite, and system frameworks. See the [performance report](docs/performance-report.md) for the hardware and OS versions tested.
 
+## Getting started with 1.3.0
+
+On a new installation, select **Enable history** in About & Guide to begin recording. Closing the window leaves recording off. Reopen it from the menu bar. Upgrades with an existing history database keep your shortcut and skip setup.
+
+About & Guide shows Accessibility and Screen Recording access. Both are optional. Choose Grant access to set up either permission. Status refreshes when you return to the window.
+
+In Settings, choose ⇧⌘ or ⌃⌘ plus a letter for history, screenshots and scrolling screenshots, or turn each shortcut off. Apply Changes keeps the previous bindings if any shortcut conflicts. About & Guide includes privacy information, feedback and release notes. View updates opens [LiteKit Downloads](https://litekit.tjqkas.top/en/downloads/) in your browser. ClipLite never checks or installs updates in the background.
+
 ## Language
 
 Starting in 1.2.0, ClipLite follows your Mac’s primary language by default. It uses Simplified Chinese for Chinese and English for other languages. Choose **Settings → Language → System Default, 简体中文, or English**. The choice takes effect immediately and is remembered across launches.

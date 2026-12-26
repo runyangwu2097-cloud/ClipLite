@@ -36,15 +36,37 @@ func run(_ a: [String]) {
     } catch { answer("ERROR") }
   case "hotkey":
     // Use an uncommon combination only for the synchronous conflict check.
-    guard app.register(kVK_F19), let first = app.hot else {
-      answer("ERROR")
-      return
-    }
-    let rejected = !app.register(kVK_F19)
-    let intact = app.hot == first
-    if let active = app.hot { UnregisterEventHotKey(active) }
-    app.hot = nil
-    answer(rejected && intact ? "OK" : "ERROR")
+    let key = Shortcut(code: kVK_F19, modifiers: UInt32(cmdKey | shiftKey), title: "F19")
+    let owner = Shortcuts(), other = Shortcuts()
+    let second = Shortcut(code: kVK_F18, modifiers: key.modifiers, title: "F18")
+    let ok = owner.apply([key, nil, nil]) && other.apply([second, nil, nil])
+      && !other.apply([key, nil, nil]) && other.action(second.id) == 0
+      && !other.apply([second, second, nil]) && other.apply([nil, second, nil])
+      && other.action(second.id) == 1
+    _ = owner.apply([nil,nil,nil])
+    _ = other.apply([nil,nil,nil])
+    answer(ok ? "OK" : "ERROR")
+  case "guide":
+    app.guide.testPermissions = [false, false]
+    app.awaitingConsent = true
+    app.welcome()
+    let seen = clip.seen
+    b.clearContents()
+    b.setString("before consent", forType: .string)
+    clip.poll()
+    answer(clip.seen == seen && !clip.busy ? "OK" : "ERROR")
+  case "reopenGuide":
+    app.welcome()
+    app.guide.testPermissions = [true, true]
+    app.guide.refreshPermissions()
+    let body = app.guide.contentView!
+    answer(!app.awaitingConsent && body.bounds.size == NSSize(width: 540, height: 436)
+      && body.subviews.allSatisfy { body.bounds.contains($0.frame) }
+      && body.subviews.compactMap { $0 as? NSButton }.filter { $0.title == L("已授权") }.count == 2 ? "OK" : "ERROR")
+  case "enable":
+    app.welcome()
+    app.guide.finish()
+    answer(!app.awaitingConsent && !app.guide.isVisible && clip.seen == clip.board.changeCount ? "OK" : "ERROR")
   case "navigation":
     guard let p = app.panel else {
       answer("INTERRUPTED")
@@ -174,8 +196,8 @@ func run(_ a: [String]) {
     app.preferences()
     answer()
   case "shot":
-    if app.panel == nil && !app.settings.isVisible { answer("INTERRUPTED"); return }
-    let view = (app.panel?.contentView ?? app.settings.contentView)!
+    if !app.guide.isVisible && app.panel == nil && !app.settings.isVisible { answer("INTERRUPTED"); return }
+    let view = (app.guide.isVisible ? app.guide.contentView : app.panel?.contentView ?? app.settings.contentView)!
 
     let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
     view.cacheDisplay(in: view.bounds, to: rep)

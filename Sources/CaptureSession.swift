@@ -40,6 +40,7 @@ final class CaptureSession: NSObject {
     label: "clip.capture", qos: .userInitiated, autoreleaseFrequency: .workItem)
   var timer: Timer?
   var inFlight = false, automatic = false, finishing = false, still = 0, generation = 0
+  var misses = 0
   let state = NSTextField(labelWithString: "")
   var autoButton: NSButton?
   var escape: EventHotKeyRef?

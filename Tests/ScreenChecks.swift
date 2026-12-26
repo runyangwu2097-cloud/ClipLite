@@ -19,9 +19,13 @@ func screenChecks() throws {
   try require(access.response(to: refusal) == .reminder, "no repeated alert")
   try require(access.response(to: CaptureFailure.invalid) == .failed, "unrelated failure after denial")
   let items = app.status.menu!.items.filter { !$0.isSeparatorItem }
-  try require(items.count == 8 && items.allSatisfy { $0.image != nil }, "menu images")
-  try require(items[2].keyEquivalent == "a" && items[3].keyEquivalent == "x"
-    && items[2...3].allSatisfy { $0.keyEquivalentModifierMask == [.command, .control] }, "capture keys")
+  try require(items.count == 9 && items.allSatisfy { $0.image != nil }, "menu images")
+  try require(app.shortcuts.items == [items[0], items[2], items[3]], "shortcut menu mapping")
+  let factory = UserDefaults(suiteName: UUID().uuidString)!
+  try require(Shortcut.load(factory).compactMap { $0?.title } == ["⇧⌘C", "⌃⌘A", "⌃⌘X"], "defaults")
+  factory.set(2, forKey: "shortcut")
+  try require(Shortcut.load(factory)[0]?.title == "⇧⌘B", "migration")
+  factory.removeObject(forKey: "shortcut")
   let session = CaptureSession()
   let strip = session.scrollToolbar()
   try require(strip.fittingSize.width < 640, "scroll toolbar")
@@ -46,6 +50,34 @@ func screenChecks() throws {
   }
   let page = ctx.makeImage()!
   func slice(_ y: Int) -> CGImage { page.cropping(to: CGRect(x: 0, y: y, width: w, height: 500))! }
+  func sticky(_ offset: Int) -> CGImage {
+    let context = CGContext(data: nil, width: w, height: 500, bitsPerComponent: 8, bytesPerRow: 0,
+      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    context.draw(slice(offset), in: CGRect(x: 0, y: 0, width: w, height: 500))
+    context.setFillColor(NSColor.black.cgColor)
+    for y in [0, 450] { context.fill(CGRect(x: 0, y: y, width: w, height: 50)) }
+    return context.makeImage()!
+  }
+  let fixed = try ScrollImage(sticky(0))
+  for i in 1...5 {
+    try require(try fixed.append(sticky(i * 110)) == .added(110), "sticky bars")
+  }
+  let stitched = try fixed.render()
+  let interior = CGRect(x: 0, y: 50, width: w, height: 950)
+  func bytes(_ image: CGImage) -> Data {
+    let context = CGContext(data: nil, width: w, height: 950, bitsPerComponent: 8, bytesPerRow: w*4,
+      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    context.draw(image.cropping(to: interior)!, in: CGRect(x: 0, y: 0, width: w, height: 950))
+    return Data(bytes: context.data!, count: w*4*950)
+  }
+  try require(bytes(stitched) == bytes(page), "no repeated footer")
+  let overlay = ScrollGuide(frame: CGRect(x: 0, y: 0, width: 960, height: 640))
+  overlay.area = overlay.bounds
+  overlay.toolbar = CGRect(x: 360, y: 580, width: 600, height: 60)
+  let box = overlay.previewFrame(for: fixed.miniature()!)
+  try require(overlay.bounds.contains(box) && !overlay.toolbar.intersects(box), "full-width preview")
   let builder = try ScrollImage(slice(0))
   try require(try builder.append(slice(0)) == .same, "duplicate")
   try require(try builder.append(slice(810)) == .unmatched, "gap")
@@ -56,7 +88,7 @@ func screenChecks() throws {
   }
   let miniature = builder.miniature()
   try require(
-    miniature != nil && miniature!.width <= 112 && miniature!.height <= 260, "bounded preview")
+    miniature != nil && miniature!.width <= 168 && miniature!.height <= 340, "bounded preview")
   let joined = try builder.render()
   try require(joined.height == h && joined.width == w, "size")
   try require(

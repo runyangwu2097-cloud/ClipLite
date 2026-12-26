@@ -61,6 +61,7 @@ extension App {
     status.length = NSStatusItem.squareLength
     dropWindow()
     settings.updateLabels()
+    if guide.isVisible { guide.render() }
     shot?.refreshCaptureLanguage()
   }
 }

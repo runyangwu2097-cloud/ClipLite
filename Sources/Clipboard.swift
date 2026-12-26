@@ -5,7 +5,7 @@ final class Clipboard {
   var sleeping = false, confirming = false, seen = 0, busy = false, paused = false, locked = false
   func reset() { seen = board.changeCount }
   func poll() {
-    guard !sleeping, !confirming, !paused, !locked, !busy else { return }
+    guard !app.awaitingConsent, !sleeping, !confirming, !paused, !locked, !busy else { return }
     let n = board.changeCount
     guard seen != n else { return }
     seen = n

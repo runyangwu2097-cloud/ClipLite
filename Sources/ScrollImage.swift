@@ -109,19 +109,22 @@ final class ScrollImage {
     let (bytes, next) = try normalize(image)
     if next == signature { return .same }
     let lanes = Self.lanes
-    // Compare the previous bottom against the new top. Ignore the extreme edges.
+    // Trim sticky headers and footers from both viewports, not from the output.
+    let margin = min(180, height / 8)
+    let edge = 2
     func error(_ shift: Int, _ samples: Int) -> Double {
       let overlap = height - shift
-      let step = max(1, overlap / samples)
+      let inset = min(margin, overlap / 4)
+      let step = max(1, (overlap - 2 * inset) / samples)
       var delta = 0
       var n = 0
-      for y in stride(from: 2, to: overlap - 2, by: step) {
+      for y in stride(from: inset, to: overlap - inset, by: step) {
         let old = (y + shift) * lanes
         let new = y * lanes
-        for x in 0..<lanes {
+        for x in edge..<(lanes - edge) {
           delta += min(40, abs(signature[old + x] - next[new + x]))
         }
-        n += lanes
+        n += lanes - 2 * edge
       }
       return Double(delta) / Double(max(n, 1))
     }
@@ -139,14 +142,17 @@ final class ScrollImage {
       return .unmatched
     }
     guard rows + shift <= min(32760, 33_000_000 / width) else { return .limit }
-    pixels.append(bytes.suffix(shift * width * 4))
+    // Cut inside the verified overlap so a pinned bottom bar appears only once.
+    let tail = (height - shift) / 2
+    pixels.removeLast(tail * width * 4)
+    pixels.append(bytes.suffix((shift + tail) * width * 4))
     signature = next
     return .added(shift)
   }
   // Bounded preview independent of the full stitched image's storage.
   func miniature() -> CGImage? {
     let h = rows
-    let scale = min(112 / Double(width), 260 / Double(h))
+    let scale = min(168 / Double(width), 340 / Double(h))
     let w2 = max(1, Int(Double(width) * scale))
     let h2 = max(1, Int(Double(h) * scale))
     guard

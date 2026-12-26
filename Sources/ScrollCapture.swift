@@ -23,11 +23,29 @@ extension CaptureSession {
         self.scrolling = builder
         self.window?.orderOut(nil)
         self.canvas.photo = nil
-        self.target?.activate(options: [])
+        // The menu may have been opened over a different application.
+        let origin = CGDisplayBounds(source.id).origin
+        let point = CGPoint(x: origin.x + self.canvas.selection.midX,
+                            y: origin.y + source.bounds.height - self.canvas.selection.midY)
+        if let owner = Self.owner(at: point) { self.target = owner }
+        self.target?.activate(options: [.activateIgnoringOtherApps])
         self.displayControls(source)
       }
     }
   }
+  private static func owner(at point: CGPoint) -> NSRunningApplication? {
+    let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0)
+    for window in list as? [[String: Any]] ?? [] {
+      guard window[kCGWindowLayer as String] as? Int == 0,
+            let pid = window[kCGWindowOwnerPID as String] as? Int32, pid != getpid(),
+            let rect = window[kCGWindowBounds as String] as? [String: Any],
+            let bounds = CGRect(dictionaryRepresentation: rect as CFDictionary),
+            bounds.contains(point) else { continue }
+      return NSRunningApplication(processIdentifier: pid)
+    }
+    return nil
+  }
+
   func scrollToolbar() -> NSStackView {
     let bar = toolStrip()
     state.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
@@ -75,6 +93,8 @@ extension CaptureSession {
     mask.collectionBehavior = [.fullScreenAuxiliary, .canJoinAllSpaces]
     let guide = ScrollGuide(frame: src.bounds)
     guide.area = canvas.selection
+    guide.visible = src.screen.visibleFrame.offsetBy(dx: -src.screen.frame.minX, dy: -src.screen.frame.minY)
+    guide.pixelHeight = scrolling?.rows ?? 0
     guide.preview = scrolling?.miniature()
     mask.contentView = guide
     mask.orderFrontRegardless()
@@ -100,12 +120,14 @@ extension CaptureSession {
     p.contentView = bar
     p.isMovableByWindowBackground = true
     controls = p
-    src.overlay = CGWindowID(p.windowNumber)
+    // On macOS 13 capture below both the guide and the controls.
+    src.overlay = CGWindowID(mask.windowNumber)
+    guide.toolbar = p.frame.offsetBy(dx: -src.screen.frame.minX, dy: -src.screen.frame.minY)
     p.orderFrontRegardless()
     _ = RegisterEventHotKey(
       UInt32(kVK_Escape), 0, EventHotKeyID(signature: 0x4553_4350, id: 0),
       GetApplicationEventTarget(), 0, &escape)
-    timer = Timer.scheduledTimer(withTimeInterval: 0.38, repeats: true) { [weak self] _ in
+    timer = Timer.scheduledTimer(withTimeInterval: 0.16, repeats: true) { [weak self] _ in
       self?.tick()
     }
   }
@@ -115,6 +137,7 @@ extension CaptureSession {
       return
     }
     automatic.toggle()
+    misses = 0
     still = 0
     autoButton?.title = automatic ? L("暂停滚动") : L("自动滚动")
   }
@@ -146,16 +169,21 @@ extension CaptureSession {
       state.stringValue = L("已暂停，请返回原窗口或点完成")
       return
     }
-    if automatic {
+    if automatic && misses == 0 {
       let r = canvas.selection
       if AXIsProcessTrusted(), let target, target != NSRunningApplication.current, target.isActive,
         let event = CGEvent(
           scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1,
-          wheel1: -Int32(max(16, min(240, r.height * 0.32))), wheel2: 0, wheel3: 0)
+          wheel1: -Int32(max(8, min(120, r.height * 0.18))), wheel2: 0, wheel3: 0)
       {
         let origin = CGDisplayBounds(source.id).origin
         event.location = CGPoint(x: origin.x + r.midX, y: origin.y + source.bounds.height - r.midY)
-        event.postToPid(target.processIdentifier)
+        guard Self.owner(at: event.location)?.processIdentifier == target.processIdentifier else {
+          toggleAuto()
+          state.stringValue = L("已暂停，请返回原窗口或点完成")
+          return
+        }
+        event.post(tap: .cghidEventTap)
       } else {
         automatic = false
         autoButton?.title = L("自动滚动")
@@ -166,7 +194,7 @@ extension CaptureSession {
     let serial = generation
     Task { @MainActor [weak self] in
       guard let self else { return }
-      if self.automatic { try? await Task.sleep(nanoseconds: 200_000_000) }
+      if self.automatic { try? await Task.sleep(nanoseconds: 260_000_000) }
       guard self.active, self.generation == serial else { return }
       do {
         let frame = try await source.read(self.canvas.selection)
@@ -196,7 +224,11 @@ extension CaptureSession {
       DispatchQueue.main.async { [weak self] in
         guard let self, self.active, self.generation == serial else { return }
         self.inFlight = false
-        if let preview { self.guide?.preview = preview }
+        if let preview {
+          self.guide?.pixelHeight = height
+          self.guide?.preview = preview
+        }
+        if result != .unmatched { self.misses = 0 }
         if self.finishRequested {
           self.finish()
           return
@@ -216,6 +248,9 @@ extension CaptureSession {
             return
           }
         case .unmatched:
+          self.misses += 1
+          // Allow smooth scrolling and transient animations to settle before pausing.
+          if self.misses < 3 { return }
           if self.automatic { self.toggleAuto() }
           self.state.stringValue = L("未匹配，请向上回滚一小段")
         case .limit:
@@ -266,6 +301,9 @@ extension CaptureSession {
 // The guide is not interactive. Only the compact control strip intercepts clicks.
 final class ScrollGuide: NSView {
   var area = CGRect.zero
+  var visible = CGRect.zero
+  var toolbar = CGRect.zero
+  var pixelHeight = 0
   var preview: CGImage? { didSet { needsDisplay = true } }
   override func draw(_ dirtyRect: NSRect) {
     let path = NSBezierPath(rect: bounds)
@@ -278,14 +316,31 @@ final class ScrollGuide: NSView {
     edge.lineWidth = 1.5
     edge.stroke()
     guard let preview else { return }
-    let toRight = bounds.maxX - area.maxX > 146
-    guard toRight || area.minX > 146 else { return }
-    let width = CGFloat(preview.width)
-    let height = CGFloat(preview.height)
-    let x = toRight ? area.maxX + 16 : area.minX - 16 - width
-    let frame = NSMakeRect(x, max(24, area.maxY - height), width, height)
-    NSColor(white: 0.12, alpha: 0.94).setFill()
-    NSBezierPath(roundedRect: frame.insetBy(dx: -6, dy: -6), xRadius: 8, yRadius: 8).fill()
-    NSGraphicsContext.current?.cgContext.draw(preview, in: frame)
+    let box = previewFrame(for: preview)
+    NSColor(white: 0.09, alpha: 0.95).setFill()
+    NSBezierPath(roundedRect: box, xRadius: 9, yRadius: 9).fill()
+    let image = box.insetBy(dx: 8, dy: 8)
+    let scale = min(image.width / CGFloat(preview.width), (image.height - 24) / CGFloat(preview.height))
+    let w = CGFloat(preview.width) * scale
+    let rect = NSMakeRect(image.midX - w / 2, image.minY, w, CGFloat(preview.height) * scale)
+    NSGraphicsContext.current?.cgContext.draw(preview, in: rect)
+    let caption = L("预览 · %d px", pixelHeight) as NSString
+    caption.draw(at: NSPoint(x: image.minX, y: image.maxY - 16), withAttributes: [
+      .foregroundColor: NSColor.white, .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)])
+  }
+
+  func previewFrame(for image: CGImage) -> CGRect {
+    let safe = (visible.isEmpty ? bounds : visible).insetBy(dx: 12, dy: 12)
+    let width = min(safe.width, max(148, CGFloat(image.width) + 16))
+    let height = min(safe.height * 0.65, CGFloat(image.height) + 40)
+    let right = safe.maxX - area.maxX >= width + 10
+    let left = area.minX - safe.minX >= width + 10
+    let x = right ? area.maxX + 10 : left ? area.minX - width - 10 : safe.maxX - width
+    let y = min(safe.maxY - height, max(safe.minY, area.maxY - height))
+    var frame = CGRect(x: x, y: y, width: width, height: height)
+    if frame.intersects(toolbar) {
+      frame.origin.y = toolbar.midY > safe.midY ? safe.minY : safe.maxY - height
+    }
+    return frame
   }
 }

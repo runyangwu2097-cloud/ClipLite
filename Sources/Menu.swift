@@ -21,37 +21,21 @@ extension App {
       return item
     }
     historyItem = row("剪贴板历史", "clock.arrow.circlepath", #selector(toggle))
-    updateHistoryKey()
+    shortcuts.items = [historyItem!]
     _ = row("暂停采集", "pause.circle", #selector(command(_:)))
     menu.addItem(.separator())
-    for (index, key) in [kVK_ANSI_A, kVK_ANSI_X].enumerated() {
-      let item = row(
-        index == 0 ? "截屏" : "滚动长截图", index == 0 ? "viewfinder" : "arrow.up.and.down.square",
-        #selector(capture(_:)), index == 0 ? "a" : "x", [.control, .command])
+    for (index, title) in ["截屏", "滚动长截图"].enumerated() {
+      let item = row(title, index == 0 ? "viewfinder" : "arrow.up.and.down.square", #selector(capture(_:)))
       item.tag = index
-      if !isolated {
-        var ref: EventHotKeyRef?
-        if RegisterEventHotKey(
-          UInt32(key), UInt32(controlKey | cmdKey),
-          EventHotKeyID(signature: 0x5348_4F54, id: UInt32(index)), GetApplicationEventTarget(), 0,
-          &ref) != noErr
-        {
-          item.keyEquivalent = ""
-          item.toolTip = L("快捷键冲突，请从菜单打开")
-        }
-      }
+      shortcuts.items.append(item)
     }
     menu.addItem(.separator())
     row("清除未固定项…", "trash", #selector(command(_:))).tag = 1
     row("清除全部…", "trash.slash", #selector(command(_:))).tag = 2
     menu.addItem(.separator())
     _ = row("设置…", "gearshape", #selector(preferences), ",")
+    _ = row("关于与使用指南", "info.circle", #selector(welcome))
     row("退出 ClipLite", "power", #selector(NSApplication.terminate(_:)), "q").target = NSApp
-  }
-
-  func updateHistoryKey() {
-    historyItem?.keyEquivalent = hot == nil ? "" : letters[keyIndex].lowercased()
-    historyItem?.keyEquivalentModifierMask = [.command, .shift]
   }
 
   func menuIcon(_ name: String) -> NSImage? {
@@ -88,10 +72,9 @@ extension App {
       shot?.cancel()
       return
     }
-    if key.signature == 0x5348_4F54 {
-      beginCapture(long: key.id == 1)
-    } else if shot == nil {
-      toggle()
-    }
+    guard key.signature == 0x434C_4950, let action = shortcuts.action(key.id) else { return }
+    if action == 0 {
+      if shot == nil { toggle() }
+    } else { beginCapture(long: action == 2) }
   }
 }

@@ -46,7 +46,7 @@ def send(line, expect=None):
     result = proc.stdout.readline().strip()
     if result == "INTERRUPTED":
         raise InterruptedError("panel lost focus")
-    assert result and result != "ERROR" and (expect is None or str(expect) == result), (
+    assert result and result != "ERROR" and not result.startswith("failed:") and (expect is None or str(expect) == result), (
         line[:15],
         expect,
         result,
@@ -97,6 +97,16 @@ def functional():
         send("layout settings", "OK")
     send("closeSettings")
     send("pause")
+    for language in ("zh-Hans", "en"):
+        send("language " + language, language)
+        for page in ("guide", "reopenGuide"):
+            send(page)
+            time.sleep(0.2)
+            send("shot")
+            Path(f".build/{page}-{language}.png").write_bytes((root / "shot.png").read_bytes())
+            if page == "guide":
+                send("enable")
+        send("enable")
     for language in ("zh-Hans", "en"):
         send("language " + language, language)
         send("screen")

@@ -2,19 +2,6 @@ import AppKit
 import Carbon
 import ServiceManagement
 
-let keys = [
-  kVK_ANSI_C,
-  kVK_ANSI_V,
-  kVK_ANSI_B,
-  kVK_ANSI_H,
-  kVK_ANSI_J,
-  kVK_ANSI_K,
-  kVK_ANSI_L,
-  kVK_ANSI_M,
-  kVK_ANSI_Y,
-]
-let letters = ["C", "V", "B", "H", "J", "K", "L", "M", "Y"]
-var keyIndex: Int { min(max(UserDefaults.standard.integer(forKey: "shortcut"), 0), keys.count - 1) }
 func footprint() -> Double {
   var info = task_vm_info_data_t()
   var count = mach_msg_type_number_t(MemoryLayout.size(ofValue: info) / 4)
@@ -35,13 +22,13 @@ final class Settings: NSWindow {
   let fields = (0..<5).map { _ in NSTextField() }
   let stats = NSTextField(labelWithString: L("正在统计…"))
   let pasteStatus = NSTextField(labelWithString: "")
-  let shortcut = NSPopUpButton()
+  let shortcuts = (0..<3).map { _ in NSPopUpButton() }
   let language = NSPopUpButton()
   private var captions = [(NSControl, String)]()
   var refreshTimer: Timer?
   init() {
     super.init(
-      contentRect: NSMakeRect(0, 0, 484, 490),
+      contentRect: NSMakeRect(0, 0, 484, 568),
       styleMask: [.titled, .closable],
       backing: .buffered,
       defer: false
@@ -59,18 +46,21 @@ final class Settings: NSWindow {
     func button(_ key: String, _ action: Selector, _ x: Int, _ y: Int, _ width: Int) {
       add(NSButton(title: "", target: self, action: action), x, y, width, key)
     }
-    label("界面语言", 434)
+    label("界面语言", 512)
     language.addItems(withTitles: [L("跟随系统"), "简体中文", "English"])
     language.target = self
     language.action = #selector(changeLanguage)
-    add(language, 188, 438, 162)
-    label("唤起历史", 395)
-    shortcut.addItems(withTitles: letters.map { "⌘ ⇧ " + $0 })
-    shortcut.selectItem(at: keyIndex)
-    add(shortcut, 188, 399, 116)
+    add(language, 188, 516, 162)
+    for (i, title) in ["唤起历史", "截屏", "滚动长截图"].enumerated() {
+      label(title, 473 - i * 39)
+      let popup = shortcuts[i]
+      popup.addItems(withTitles: [L("关闭快捷键")] + Shortcut.options.map(\.title))
+      if let key = app.shortcuts.choices[i] { popup.selectItem(withTitle: key.title) }
+      add(popup, 188, 477 - i * 39, 122)
+    }
     let login = NSButton(checkboxWithTitle: "", target: self, action: #selector(start(_:)))
     login.state = SMAppService.mainApp.status == .enabled ? .on : .off
-    add(login, 322, 399, 144, "登录时启动")
+    add(login, 322, 477, 144, "登录时启动")
     let limits = UserDefaults.standard.array(forKey: "limits") as? [Int] ?? defaults
     let keys = ["文本上限（条）", "图片上限（条）", "文本保留（天）", "图片保留（天）", "总预算（MiB）"]
     for (i, key) in keys.enumerated() {
@@ -95,6 +85,7 @@ final class Settings: NSWindow {
   }
 
   func updateLabels() {
+    for popup in shortcuts { popup.item(at: 0)?.title = L("关闭快捷键") }
     title = L("ClipLite 设置")
     language.item(at: 0)?.title = L("跟随系统")
     language.selectItem(at: Language.allCases.firstIndex(of: Language.choice) ?? 0)
@@ -150,7 +141,6 @@ final class Settings: NSWindow {
 
   @objc func save() {
     let limits = fields.map(\.integerValue)
-    let i = shortcut.indexOfSelectedItem
     guard limits.allSatisfy({ (1...1_000_000).contains($0) })
     else {
       app.alert(L("请输入 1 至 1000000 的整数"))
@@ -164,16 +154,16 @@ final class Settings: NSWindow {
       alert.addButton(withTitle: L("继续"))
       if alert.runModal() != .alertSecondButtonReturn { return }
     }
-    if i != keyIndex || app.hot == nil {
-      guard app.register(keys[i])
-      else {
-        shortcut.selectItem(at: keyIndex)
-        app.alert(L("快捷键已被占用，请选择其他组合"))
-        return
-      }
-      UserDefaults.standard.set(i, forKey: "shortcut")
-      app.updateHistoryKey()
+    let next: [Shortcut?] = shortcuts.map {
+      let i = $0.indexOfSelectedItem
+      return i > 0 ? Shortcut.options[i-1] : nil
     }
+    guard app.shortcuts.apply(next) else {
+      app.alert(L("快捷键已被占用，请选择其他组合"))
+      return
+    }
+    UserDefaults.standard.set(next.map { $0?.title ?? "" }, forKey: "shortcuts")
+    if app.guide.isVisible { app.guide.render() }
     UserDefaults.standard.set(limits, forKey: "limits")
     worker
       .async {

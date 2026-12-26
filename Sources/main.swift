@@ -56,23 +56,9 @@ final class App: NSObject, NSApplicationDelegate {
     clip.reset()
     clip.locked = false
   }
-  var hot: EventHotKeyRef?
-  func register(_ key: Int) -> Bool {
-    var next: EventHotKeyRef?
-    guard
-      RegisterEventHotKey(
-        UInt32(key),
-        UInt32(cmdKey | shiftKey),
-        EventHotKeyID(signature: 0x434C_4950, id: UInt32(key)),
-        GetApplicationEventTarget(),
-        0,
-        &next
-      ) == noErr
-    else { return false }
-    if let hot { UnregisterEventHotKey(hot) }
-    hot = next
-    return true
-  }
+  let shortcuts = Shortcuts()
+  lazy var guide = Guide()
+  var awaitingConsent = false
 
   func applicationDidFinishLaunching(_: Notification) {
     pressure.setEventHandler { [weak self] in
@@ -125,8 +111,19 @@ final class App: NSObject, NSApplicationDelegate {
       nil
     )
     clip.reset()
-    if !isolated, !register(keys[keyIndex]) { alert(L("快捷键冲突，请在菜单栏的设置中改键")) }
-    updateHistoryKey()
+    if !isolated {
+      let prefs = UserDefaults.standard
+      if prefs.object(forKey: "historyConsent") == nil {
+        prefs.set(FileManager.default.fileExists(atPath: root.appendingPathComponent("history.sqlite").path),
+          forKey: "historyConsent")
+      }
+      awaitingConsent = !prefs.bool(forKey: "historyConsent")
+      shortcuts.start()
+      if awaitingConsent { welcome() }
+      else if shortcuts.items.contains(where: { $0.toolTip != nil }) {
+        alert(L("快捷键冲突，请在菜单栏的设置中改键"))
+      }
+    }
     worker.async {
       do {
         try store.open()
@@ -168,6 +165,7 @@ final class App: NSObject, NSApplicationDelegate {
   }
 
   @objc func toggle() {
+    if awaitingConsent { welcome(); return }
     guard !clip.locked, !clip.sleeping else { return }
     if let panel {
       panel.dismiss()
@@ -225,6 +223,7 @@ final class App: NSObject, NSApplicationDelegate {
 
   @objc func command(_ sender: NSMenuItem) {
     if sender.tag == 0 {
+      if awaitingConsent { welcome(); return }
       clip.paused.toggle()
       clip.reset()
       sender.image = menuIcon(clip.paused ? "play.circle" : "pause.circle")
