@@ -53,7 +53,7 @@ Press **⌃⌘A** for a screenshot or **⌃⌘X** for a scrolling capture. Both 
 
 - **Select** an area by dragging on the screen under the pointer. Press ⌘A for the entire screen. On macOS 14 or later, click a window to select it.
 - **Annotate** with rectangles, ellipses, arrows, freehand strokes, highlights, pixelation, text, numbered markers, or watermarks. Use ⌘Z to undo, ⇧⌘Z to redo, ⌘S to save a PNG, Return to copy, or Esc to cancel. You can pin up to three images to the desktop or extract text locally with Vision.
-- **Capture a long page** by selecting a vertically scrolling region within one window. Exclude fixed headers, animations, and scroll bars. Scroll down slowly or choose Auto Scroll (自动滚动). Keep successive views overlapping. If matching fails, scroll back up slightly. Choose Done (完成) to annotate, copy, or save. Check seams around repetitive or changing content. Output is limited to 32,760 pixels in height and 33 million pixels overall.
+- **Capture a long page** by selecting a vertically scrolling region within one window. Exclude fixed headers, animations, and scroll bars. Scroll down slowly or choose Auto Scroll (自动滚动). Revisiting captured content keeps the image at its current height. Only new content below the captured area extends it. If views stop overlapping, return to captured content and scroll down again. Choose Done (完成) to annotate, copy, or save. Check seams around repetitive or changing content. Output is limited to 32,760 pixels in height and 33 million pixels overall.
 
 ![Screenshot editor showing an arrow and a rectangle on a sample chart](docs/screenshots/capture-editor.png)
 

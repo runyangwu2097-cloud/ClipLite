@@ -63,6 +63,10 @@ func screenChecks() throws {
   for i in 1...5 {
     try require(try fixed.append(sticky(i * 110)) == .added(110), "sticky bars")
   }
+  for offset in [120, 40, 305, 510, 0, 320, 550, 100, 550] {
+    let result = try fixed.append(sticky(offset))
+    try require((result == .revisited || result == .same) && fixed.rows == 1050, "sticky revisit")
+  }
   let stitched = try fixed.render()
   let interior = CGRect(x: 0, y: 50, width: w, height: 950)
   func bytes(_ image: CGImage) -> Data {
@@ -86,6 +90,17 @@ func screenChecks() throws {
     y += delta
     try require(try builder.append(slice(y)) == .added(delta), "shift \(delta)")
   }
+  for offset in [0, 230, 480, 20, 340, 1090, 830, 1100] {
+    let result = try builder.append(slice(offset))
+    try require((result == .revisited || result == .same) && builder.rows == h, "revisit at \(offset)")
+  }
+  let backtrack = try ScrollImage(slice(0))
+  for offset in [200, 400, 600, 290, 10, 270, 470, 590, 660, 410, 680] {
+    let extra = max(0, offset + 500 - backtrack.rows)
+    let result = try backtrack.append(slice(offset))
+    try require(result == (extra > 0 ? .added(extra) : .revisited), "frontier at \(offset)")
+  }
+  try require(backtrack.rows == 1180, "only new rows appended")
   let miniature = builder.miniature()
   try require(
     miniature != nil && miniature!.width <= 168 && miniature!.height <= 340, "bounded preview")

@@ -66,7 +66,7 @@
 "无法自动滚动，请手动操作" = "Auto-scroll failed. Scroll manually.";
 "截屏中断，可保留已拼接部分" = "Capture stopped. Finish to keep it.";
 "画面未变化，可点完成" = "No change. Choose Done to finish.";
-"未匹配，请向上回滚一小段" = "No match. Scroll up a little.";
+"请滚回已截取区域，继续向下" = "Return to captured content to resume.";
 "已达到长图上限" = "Capture limit reached";
 "画面尺寸变化，请完成或取消" = "Size changed. Finish or cancel.";
 "长图生成失败" = "Couldn’t stitch the images.";
@@ -144,3 +144,4 @@
 "已授权" = "Granted";
 "历史仅存本机，未单独加密。未固定文字默认保留 30 天，图片 3 天。复制密码前请暂停采集。" = "History stays on this Mac without separate encryption. Unpinned text expires after 30 days and images after 3 days by default. Pause before copying passwords.";
 "预览 · %d px" = "Preview · %d px";
+"已截取此处 · 长图 %d px" = "Already captured · %d px";

@@ -61,17 +61,18 @@ final class ScreenSource {
   }
 }
 
-// Serial use only. Retain the last viewport and a low-resolution signature per scanline.
+// Serial use only. Index every stitched scanline so a return to earlier content never moves the frontier.
 // Append only new scanlines; never re-render the growing image for each frame.
 final class ScrollImage {
   enum Result: Equatable {
-    case same
+    case same, revisited
     case added(Int)
     case unmatched, limit
   }
   private let width: Int, height: Int
   private var pixels = Data()
-  private var signature = [Int]()
+  private var signature = [UInt8]()
+  private var lastView = [UInt8]()
   private static let lanes = 48
   var rows: Int { pixels.count / (width * 4) }
   init(_ first: CGImage) throws {
@@ -83,11 +84,12 @@ final class ScrollImage {
     let (data, sign) = try normalize(first)
     pixels = data
     signature = sign
+    lastView = sign
   }
-  private func normalize(_ frame: CGImage) throws -> (Data, [Int]) {
+  private func normalize(_ frame: CGImage) throws -> (Data, [UInt8]) {
     guard frame.width == width, frame.height == height else { throw CaptureFailure.invalid }
     var data = Data(count: width * height * 4)
-    var signs = [Int](repeating: 0, count: Self.lanes * height)
+    var signs = [UInt8](repeating: 0, count: Self.lanes * height)
     try data.withUnsafeMutableBytes { (raw: UnsafeMutableRawBufferPointer) in
       guard
         let ctx = CGContext(
@@ -99,7 +101,7 @@ final class ScrollImage {
       for y in 0..<height {
         for x in 0..<Self.lanes {
           let i = (y * width + (x + 1) * width / (Self.lanes + 1)) * 4
-          signs[y * Self.lanes + x] = (Int(raw[i]) + 2 * Int(raw[i + 1]) + Int(raw[i + 2])) / 4
+          signs[y * Self.lanes + x] = UInt8((Int(raw[i]) + 2 * Int(raw[i + 1]) + Int(raw[i + 2])) / 4)
         }
       }
     }
@@ -107,38 +109,55 @@ final class ScrollImage {
   }
   func append(_ image: CGImage) throws -> Result {
     let (bytes, next) = try normalize(image)
-    if next == signature { return .same }
+    if next == lastView { return .same }
     let lanes = Self.lanes
-    // Trim sticky headers and footers from both viewports, not from the output.
+    let frontier = rows - height
     let margin = min(180, height / 8)
-    let edge = 2
-    func error(_ shift: Int, _ samples: Int) -> Double {
-      let overlap = height - shift
+    // Compare the current viewport to absolute positions in the mosaic. Exclude
+    // sticky bars and the outer lanes where scroll indicators tend to animate.
+    func error(_ offset: Int, _ samples: Int, sparse: Bool = false) -> Double {
+      let overlap = min(height, rows - offset)
       let inset = min(margin, overlap / 4)
       let step = max(1, (overlap - 2 * inset) / samples)
       var delta = 0
       var n = 0
       for y in stride(from: inset, to: overlap - inset, by: step) {
-        let old = (y + shift) * lanes
+        let old = (y + offset) * lanes
         let new = y * lanes
-        for x in edge..<(lanes - edge) {
-          delta += min(40, abs(signature[old + x] - next[new + x]))
+        for x in stride(from: 2, to: lanes - 2, by: sparse ? 4 : 1) {
+          delta += min(40, abs(Int(signature[old + x]) - Int(next[new + x])))
+          n += 1
         }
-        n += lanes - 2 * edge
       }
       return Double(delta) / Double(max(n, 1))
     }
+
+    // A full viewport already captured takes priority over a shorter, possibly
+    // repetitive overlap at the bottom. Sparse filtering bounds revisit costs.
+    if frontier > 0 {
+      var known = [(Int, Double)]()
+      for offset in 0..<frontier where error(offset, 12, sparse: true) < 6 {
+        let score = error(offset, 40)
+        if score < 4 { known.append((offset, score)) }
+      }
+      for (offset, _) in known.sorted(by: { $0.1 < $1.1 }).prefix(12) {
+        if error(offset, height) < 0.35 {
+          lastView = next
+          return .revisited
+        }
+      }
+    }
     var candidates = [(Int, Double)]()
-    for shift in 0...(height - max(40, height / 5)) {
-      let score = error(shift, 40)
-      if score < 4 { candidates.append((shift, score)) }
+    for offset in frontier...(rows - max(40, height / 5)) {
+      let score = error(offset, 40)
+      if score < 4 { candidates.append((offset, score)) }
     }
     let finalists = candidates.sorted { $0.1 < $1.1 }.prefix(12).map { ($0.0, error($0.0, height)) }
       .sorted { $0.1 < $1.1 }
     guard let best = finalists.first, best.1 < 2.2 else { return .unmatched }
-    let shift = best.0
-    if shift == 0 { return .same }
-    if finalists.contains(where: { abs($0.0 - shift) > 2 && $0.1 <= best.1 + 0.015 }) {
+    let shift = best.0 - frontier
+    if shift == 0 { lastView = next; return .same }
+    if finalists.contains(where: { abs($0.0 - best.0) > 2 && $0.1 <= best.1 + 0.015 }) {
       return .unmatched
     }
     guard rows + shift <= min(32760, 33_000_000 / width) else { return .limit }
@@ -146,7 +165,9 @@ final class ScrollImage {
     let tail = (height - shift) / 2
     pixels.removeLast(tail * width * 4)
     pixels.append(bytes.suffix((shift + tail) * width * 4))
-    signature = next
+    signature.removeLast(tail * lanes)
+    signature.append(contentsOf: next.suffix((shift + tail) * lanes))
+    lastView = next
     return .added(shift)
   }
   // Bounded preview independent of the full stitched image's storage.

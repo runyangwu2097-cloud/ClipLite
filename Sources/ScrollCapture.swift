@@ -228,6 +228,7 @@ extension CaptureSession {
           self.guide?.pixelHeight = height
           self.guide?.preview = preview
         }
+        let recovering = self.misses > 0
         if result != .unmatched { self.misses = 0 }
         if self.finishRequested {
           self.finish()
@@ -237,7 +238,11 @@ extension CaptureSession {
         case .added:
           self.still = 0
           self.state.stringValue = L("已拼接  %d × %d px", frame.width, height)
+        case .revisited:
+          self.still = 0
+          self.state.stringValue = L("已截取此处 · 长图 %d px", height)
         case .same:
+          if recovering { self.state.stringValue = L("已截取此处 · 长图 %d px", height) }
           self.still += 1
           if self.automatic && self.still >= 4 {
             self.toggleAuto()
@@ -250,9 +255,9 @@ extension CaptureSession {
         case .unmatched:
           self.misses += 1
           // Allow smooth scrolling and transient animations to settle before pausing.
-          if self.misses < 3 { return }
+          if self.misses < 5 { return }
           if self.automatic { self.toggleAuto() }
-          self.state.stringValue = L("未匹配，请向上回滚一小段")
+          self.state.stringValue = L("请滚回已截取区域，继续向下")
         case .limit:
           self.finish()
           app.notice(L("已达到长图上限"))
