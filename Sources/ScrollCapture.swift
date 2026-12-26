@@ -51,7 +51,7 @@ extension CaptureSession {
     state.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
     if state.constraints.isEmpty { state.widthAnchor.constraint(equalToConstant: 270).isActive = true }
     state.textColor = .white
-    state.stringValue = L("在选区内缓慢向下滚动")
+    state.stringValue = L("在选区内缓慢上下滚动")
     bar.addArrangedSubview(state)
     let auto = NSButton(title: L("自动滚动"), target: self, action: #selector(toggleAuto))
     autoButton = auto
@@ -67,7 +67,7 @@ extension CaptureSession {
       canvas.updateTools()
       return
     }
-    state.stringValue = L("在选区内缓慢向下滚动")
+    state.stringValue = L("在选区内缓慢上下滚动")
     for case let button as NSButton in bar.arrangedSubviews {
       switch button.action {
       case #selector(toggleAuto): button.title = automatic ? L("暂停滚动") : L("自动滚动")
@@ -257,7 +257,7 @@ extension CaptureSession {
           // Allow smooth scrolling and transient animations to settle before pausing.
           if self.misses < 5 { return }
           if self.automatic { self.toggleAuto() }
-          self.state.stringValue = L("请滚回已截取区域，继续向下")
+          self.state.stringValue = L("请滚回已截取区域再继续")
         case .limit:
           self.finish()
           app.notice(L("已达到长图上限"))

@@ -62,7 +62,7 @@ final class ScreenSource {
 }
 
 // Serial use only. Index every stitched scanline so a return to earlier content never moves the frontier.
-// Append only new scanlines; never re-render the growing image for each frame.
+// Extend either edge, preserving the order of the captured scanlines.
 final class ScrollImage {
   enum Result: Equatable {
     case same, revisited
@@ -116,12 +116,14 @@ final class ScrollImage {
     // Compare the current viewport to absolute positions in the mosaic. Exclude
     // sticky bars and the outer lanes where scroll indicators tend to animate.
     func error(_ offset: Int, _ samples: Int, sparse: Bool = false) -> Double {
-      let overlap = min(height, rows - offset)
+      // Negative offsets place the incoming viewport above the current top.
+      let start = max(0, -offset)
+      let overlap = min(height, rows - offset) - start
       let inset = min(margin, overlap / 4)
       let step = max(1, (overlap - 2 * inset) / samples)
       var delta = 0
       var n = 0
-      for y in stride(from: inset, to: overlap - inset, by: step) {
+      for y in stride(from: start + inset, to: start + overlap - inset, by: step) {
         let old = (y + offset) * lanes
         let new = y * lanes
         for x in stride(from: 2, to: lanes - 2, by: sparse ? 4 : 1) {
@@ -133,7 +135,7 @@ final class ScrollImage {
     }
 
     // A full viewport already captured takes priority over a shorter, possibly
-    // repetitive overlap at the bottom. Sparse filtering bounds revisit costs.
+    // repetitive overlap at either end. Sparse filtering bounds revisit costs.
     if frontier > 0 {
       var known = [(Int, Double)]()
       for offset in 0..<frontier where error(offset, 12, sparse: true) < 6 {
@@ -148,25 +150,36 @@ final class ScrollImage {
       }
     }
     var candidates = [(Int, Double)]()
-    for offset in frontier...(rows - max(40, height / 5)) {
+    let reach = height - max(40, height / 5)
+    for offset in -reach..<0 {
+      let score = error(offset, 40)
+      if score < 4 { candidates.append((offset, score)) }
+    }
+    for offset in frontier...(frontier + reach) {
       let score = error(offset, 40)
       if score < 4 { candidates.append((offset, score)) }
     }
     let finalists = candidates.sorted { $0.1 < $1.1 }.prefix(12).map { ($0.0, error($0.0, height)) }
       .sorted { $0.1 < $1.1 }
     guard let best = finalists.first, best.1 < 2.2 else { return .unmatched }
-    let shift = best.0 - frontier
+    let above = best.0 < 0
+    let shift = above ? -best.0 : best.0 - frontier
     if shift == 0 { lastView = next; return .same }
     if finalists.contains(where: { abs($0.0 - best.0) > 2 && $0.1 <= best.1 + 0.015 }) {
       return .unmatched
     }
     guard rows + shift <= min(32760, 33_000_000 / width) else { return .limit }
-    // Cut inside the verified overlap so a pinned bottom bar appears only once.
-    let tail = (height - shift) / 2
-    pixels.removeLast(tail * width * 4)
-    pixels.append(bytes.suffix((shift + tail) * width * 4))
-    signature.removeLast(tail * lanes)
-    signature.append(contentsOf: next.suffix((shift + tail) * lanes))
+    // Put the seam halfway through the overlap. Replace a sticky header
+    // when extending up, or a sticky footer when extending down.
+    let trim = (height - shift) / 2
+    let cut = above ? 0..<trim : (rows - trim)..<rows
+    let first = above ? 0 : height - shift - trim
+    let incoming = first..<(first + shift + trim)
+    func range(_ lines: Range<Int>, stride: Int) -> Range<Int> {
+      (lines.lowerBound * stride)..<(lines.upperBound * stride)
+    }
+    pixels.replaceSubrange(range(cut, stride: width * 4), with: bytes[range(incoming, stride: width * 4)])
+    signature.replaceSubrange(range(cut, stride: lanes), with: next[range(incoming, stride: lanes)])
     lastView = next
     return .added(shift)
   }

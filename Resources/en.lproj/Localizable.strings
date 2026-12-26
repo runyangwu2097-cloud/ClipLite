@@ -57,7 +57,7 @@
 "操作失败" = "Action failed";
 "选区太小或太大，请重新框选滚动内容" = "Select a larger or smaller scrolling area.";
 "无法初始化长截图" = "Couldn’t start scrolling capture.";
-"在选区内缓慢向下滚动" = "Scroll down slowly in the selection";
+"在选区内缓慢上下滚动" = "Scroll slowly up or down";
 "自动滚动" = "Auto-scroll";
 "完成" = "Done";
 "自动滚动需辅助功能权限，可手动滚动" = "No Accessibility access. Scroll manually.";
@@ -66,7 +66,7 @@
 "无法自动滚动，请手动操作" = "Auto-scroll failed. Scroll manually.";
 "截屏中断，可保留已拼接部分" = "Capture stopped. Finish to keep it.";
 "画面未变化，可点完成" = "No change. Choose Done to finish.";
-"请滚回已截取区域，继续向下" = "Return to captured content to resume.";
+"请滚回已截取区域再继续" = "Return to captured content to resume.";
 "已达到长图上限" = "Capture limit reached";
 "画面尺寸变化，请完成或取消" = "Size changed. Finish or cancel.";
 "长图生成失败" = "Couldn’t stitch the images.";

@@ -101,6 +101,25 @@ func screenChecks() throws {
     try require(result == (extra > 0 ? .added(extra) : .revisited), "frontier at \(offset)")
   }
   try require(backtrack.rows == 1180, "only new rows appended")
+  // Start mid-page, cross the starting position repeatedly, then grow both ends.
+  let both = try ScrollImage(slice(500))
+  var top = 500, bottom = 1000
+  for offset in [670, 430, 200, 10, 180, 540, 660, 780, 950, 500, 0, 600, 1100, 100, 850] {
+    let extra = max(0, top - offset) + max(0, offset + 500 - bottom)
+    let result = try both.append(slice(offset))
+    top = min(top, offset)
+    bottom = max(bottom, offset + 500)
+    try require(result == (extra > 0 ? .added(extra) : .revisited)
+      && both.rows == bottom - top, "bidirectional offset \(offset)")
+  }
+  let full = try both.render()
+  try require((full.dataProvider!.data! as Data) == (page.dataProvider!.data! as Data),
+              "bidirectional pixel order")
+  let pinned = try ScrollImage(sticky(330))
+  for offset in [220, 110, 0, 330, 440, 550] { _ = try pinned.append(sticky(offset)) }
+  let pinnedResult = try pinned.render()
+  try require(pinnedResult.height == 1050 && bytes(pinnedResult) == bytes(page),
+              "no repeated header or footer after reversal")
   let miniature = builder.miniature()
   try require(
     miniature != nil && miniature!.width <= 168 && miniature!.height <= 340, "bounded preview")
