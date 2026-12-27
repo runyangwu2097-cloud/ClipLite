@@ -144,7 +144,6 @@
 "已授权" = "Granted";
 "历史仅存本机，未单独加密。未固定文字默认保留 30 天，图片 3 天。复制密码前请暂停采集。" = "History stays on this Mac without separate encryption. Unpinned text expires after 30 days and images after 3 days by default. Pause before copying passwords.";
 "预览 · %d px" = "Preview · %d px";
-"已截取此处 · 长图 %d px" = "Already captured · %d px";
 "全部" = "All";
 "链接" = "Links";
 "空格预览" = "Space Preview";
@@ -162,3 +161,10 @@
 "缩小" = "Zoom out";
 "放大" = "Zoom in";
 "适应窗口" = "Fit to window";
+"适应宽度" = "Fit width";
+"切换预览位置" = "Switch preview side";
+"收起预览" = "Hide preview";
+"展开预览" = "Show preview";
+"即将达上限 · %d px" = "Near limit · %d px";
+"按住空格拖动画布" = "Hold Space and drag to pan";
+"即将达到长图上限" = "Near image limit";

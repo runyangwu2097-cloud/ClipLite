@@ -82,6 +82,24 @@ func screenChecks() throws {
   overlay.toolbar = CGRect(x: 360, y: 580, width: 600, height: 60)
   let box = overlay.previewFrame(for: fixed.miniature()!)
   try require(overlay.bounds.contains(box) && !overlay.toolbar.intersects(box), "full-width preview")
+  overlay.pixelHeight = 1600
+  overlay.preview = fixed.miniature()
+  overlay.viewport = 300..<800
+  session.guide = overlay
+  let sideButton = strip.arrangedSubviews.compactMap { $0 as? NSButton }.first { $0.action == #selector(CaptureSession.swapSide) }!
+  let eye = strip.arrangedSubviews.compactMap { $0 as? NSButton }.first { $0.action == #selector(CaptureSession.togglePreview(_:)) }!
+  sideButton.performClick(nil)
+  try require(overlay.previewFrame(for: overlay.preview!).minX < box.minX, "swap preview")
+  eye.performClick(nil)
+  try require(overlay.collapsed, "hide preview")
+  eye.performClick(nil)
+  try require(!overlay.collapsed, "show preview")
+  overlay.rowLimit = 1700
+  try require(overlay.nearLimit, "limit warning")
+  let track = NSMakeRect(0, 0, 80, 160)
+  try require(overlay.band(0..<500, in: track).maxY == 160
+    && overlay.band(1100..<1600, in: track).minY == 0
+    && overlay.band(300..<800, in: track).minY == 80, "preview orientation")
   let builder = try ScrollImage(slice(0))
   try require(try builder.append(slice(0)) == .same, "duplicate")
   try require(try builder.append(slice(810)) == .unmatched, "gap")
@@ -109,8 +127,16 @@ func screenChecks() throws {
     let result = try both.append(slice(offset))
     top = min(top, offset)
     bottom = max(bottom, offset + 500)
+    try require(both.viewport == (offset - top)..<(offset - top + 500), "viewport position")
     try require(result == (extra > 0 ? .added(extra) : .revisited)
       && both.rows == bottom - top, "bidirectional offset \(offset)")
+  }
+  overlay.pixelHeight = both.rows
+  for offset in [852, 851, 849, 850, 501, 499, 500, 498, 1, 0, 1, 549, 1099, 1100, 1098] {
+    try require(try both.append(slice(offset)) == .revisited && both.rows == h, "small reversals")
+    let frame = overlay.band(both.viewport, in: track)
+    try require(abs(frame.height - 50) < 0.001 &&
+      abs(track.maxY - frame.maxY - CGFloat(offset) / 10) < 0.001, "green frame at \(offset)")
   }
   let full = try both.render()
   try require((full.dataProvider!.data! as Data) == (page.dataProvider!.data! as Data),
@@ -179,5 +205,60 @@ func screenChecks() throws {
   try require(c.marks.count == 2, "redo")
   c.setPhoto(joined, editor: true)
   try require(c.output()?.height == 1600, "long export")
+  let initial = c.viewport!
+  try require(abs(initial.frame.maxY - initial.clip.maxY) < 0.01
+    && abs(initial.frame.width - initial.clip.width) < 0.01, "fit width from top")
+  func key(_ code: UInt16) {
+    c.keyDown(with: NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command,
+      timestamp: 0, windowNumber: p.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "",
+      isARepeat: false, keyCode: code)!)
+  }
+  key(24)
+  try require(c.viewport!.scale > initial.scale, "zoom in")
+  key(27)
+  try require(abs(c.viewport!.scale - initial.scale) < 0.001, "zoom out")
+  c.viewport?.scroll(0, 100000)
+  try require(abs(c.viewport!.frame.minY - initial.clip.minY) < 0.01, "scroll to bottom")
+  func mouse(_ kind: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat) -> NSEvent {
+    NSEvent.mouseEvent(with: kind, location: NSPoint(x: x,y: y), modifierFlags: [],
+      timestamp: 0, windowNumber: p.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+  }
+  let pan = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+    windowNumber: p.windowNumber, context: nil, characters: " ", charactersIgnoringModifiers: " ",
+    isARepeat: false, keyCode: 49)!
+  let bottomY = c.viewport!.origin.y
+  c.keyDown(with: pan)
+  c.mouseDown(with: mouse(.leftMouseDown, 240, 300))
+  c.mouseDragged(with: mouse(.leftMouseDragged, 240, 200))
+  c.mouseUp(with: mouse(.leftMouseUp, 240, 200))
+  c.keyUp(with: pan)
+  try require(c.viewport!.origin.y == bottomY - 100 && c.marks.isEmpty, "drag without drawing")
+  c.viewport?.scroll(0, 100000)
+  c.tool = .box
+  c.mouseDown(with: mouse(.leftMouseDown, 140, 150))
+  c.mouseDragged(with: mouse(.leftMouseDragged, 480, 265))
+  c.mouseUp(with: mouse(.leftMouseUp, 480, 265))
+  try require(c.marks.count == 1 && c.marks[0].points[0].y < c.selection.height / 4, "bottom annotation")
+  let edited = c.output()!
+  let data = edited.dataProvider!.data! as Data
+  try require(edited.width == joined.width && edited.height == joined.height &&
+    data != joined.dataProvider!.data! as Data, "original dimensions and overlay")
+  key(29)
+  try require(c.viewport!.frame.height <= initial.clip.height + 0.01, "fit all")
+  try require(data == c.output()!.dataProvider!.data! as Data, "zoom does not change export")
+  c.zoomEditor(3)
+  c.viewport?.scroll(0, 100000)
+  try require(c.bounds.contains(c.bar.frame) && !c.bar.frame.intersects(initial.clip), "fixed editor bar")
+  func snapshot(_ view: NSView, _ name: String) throws {
+    p.displayIfNeeded()
+    let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+    view.cacheDisplay(in: view.bounds, to: bitmap)
+    try bitmap.representation(using: .png, properties: [:])!.write(to: root.appendingPathComponent(name))
+  }
+  try snapshot(c, "editor-long.png")
+  overlay.area = NSMakeRect(200, 72, 590, 520)
+  overlay.preview = both.miniature()
+  p.contentView = overlay
+  try snapshot(overlay, "scroll-map.png")
   p.close()
 }

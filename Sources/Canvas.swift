@@ -104,6 +104,10 @@ struct Stroke {
 }
 
 final class CapturePanel: NSPanel {
+  override func resignKey() {
+    (contentView as? Canvas)?.endPan()
+    super.resignKey()
+  }
   override var canBecomeKey: Bool { true }
   override func cancelOperation(_ sender: Any?) { app.shot?.cancel() }
 }
@@ -121,10 +125,14 @@ final class Canvas: NSView {
   var bar = NSStackView()
   var prompt = CaptureHint()
   private var anchor = CGPoint.zero, previous = CGRect.zero, dragging = false, corner: CGPoint?
-  private var changing = false
+  private(set) var changing = false
+  private var handMode = false
+  private var panOrigin: CGPoint?
+  var viewport: EditorViewport?
+  let zoomLabel = NSTextField(labelWithString: "")
   override var acceptsFirstResponder: Bool { true }
   override func resetCursorRects() {
-    addCursorRect(bounds, cursor: .crosshair)
+    addCursorRect(bounds, cursor: handMode ? .openHand : .crosshair)
     if !bar.isHidden { addCursorRect(bar.frame, cursor: .arrow) }
   }
   func setPhoto(_ image: CGImage, editor: Bool = false) {
@@ -132,13 +140,13 @@ final class Canvas: NSView {
     longEditor = editor
     marks = []
     redo = []
+    viewport = nil
+    endPan()
     if editor {
-      let scale = min(
-        (bounds.width - 64) / CGFloat(image.width), (bounds.height - 155) / CGFloat(image.height))
-      let size = CGSize(width: CGFloat(image.width) * scale, height: CGFloat(image.height) * scale)
-      selection = CGRect(
-        x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2 + 18, width: size.width,
-        height: size.height)
+      let density = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 1
+      selection = CGRect(x: 0, y: 0, width: CGFloat(image.width) / density,
+                         height: CGFloat(image.height) / density)
+      viewport = EditorViewport(bounds: bounds, size: selection.size)
       tool = .arrow
     }
     needsDisplay = true
@@ -179,6 +187,26 @@ final class Canvas: NSView {
     guard let photo, let ctx = NSGraphicsContext.current?.cgContext else { return }
     NSColor.black.setFill()
     bounds.fill()
+    if let view = viewport {
+      ctx.saveGState()
+      ctx.clip(to: view.clip)
+      ctx.translateBy(x: view.origin.x, y: view.origin.y)
+      ctx.scaleBy(x: view.scale, y: view.scale)
+      ctx.clip(to: selection)
+      ctx.draw(photo, in: selection)
+      marks.forEach { $0.paint(base: photo, in: selection) }
+      ctx.restoreGState()
+      let size = "\(photo.width) × \(photo.height) px" as NSString
+      size.draw(at: CGPoint(x: view.clip.minX, y: bounds.maxY - 24),
+        withAttributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium),
+                         .foregroundColor: NSColor.white])
+      let hint = L("按住空格拖动画布") as NSString
+      let attrs: [NSAttributedString.Key: Any] = [
+        .font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.lightGray]
+      hint.draw(at: CGPoint(x: view.clip.maxX - hint.size(withAttributes: attrs).width, y: bounds.maxY - 24),
+                withAttributes: attrs)
+      return
+    }
     ctx.draw(photo, in: imageRect)
     let shade = NSBezierPath(rect: bounds)
     if !selection.isEmpty { shade.appendRect(selection) }
@@ -220,10 +248,27 @@ final class Canvas: NSView {
   }
   func point(_ e: NSEvent) -> CGPoint {
     let p = convert(e.locationInWindow, from: nil)
+    if let view = viewport { return view.point(p) }
     return CGPoint(x: max(0, min(bounds.width, p.x)), y: max(0, min(bounds.height, p.y)))
   }
+  func endPan() {
+    guard handMode || panOrigin != nil else { return }
+    panOrigin = nil
+    handMode = false
+    window?.invalidateCursorRects(for: self)
+  }
+  override func keyUp(with e: NSEvent) {
+    if e.keyCode == 49, longEditor { endPan(); return }
+    super.keyUp(with: e)
+  }
   override func mouseDown(with event: NSEvent) {
+    if longEditor && handMode {
+      panOrigin = event.locationInWindow
+      NSCursor.closedHand.set()
+      return
+    }
     let p = point(event)
+    if let view = viewport, !view.clip.contains(convert(event.locationInWindow, from: nil)) { return }
     anchor = p
     previous = selection
     corner = nil
@@ -260,6 +305,13 @@ final class Canvas: NSView {
     needsDisplay = true
   }
   override func mouseDragged(with event: NSEvent) {
+    if let last = panOrigin {
+      let p = event.locationInWindow
+      viewport?.scroll(p.x - last.x, p.y - last.y)
+      panOrigin = p
+      redrawEditor()
+      return
+    }
     let p = point(event)
     if changing {
       guard let i = marks.indices.last else { return }
@@ -284,6 +336,11 @@ final class Canvas: NSView {
     needsDisplay = true
   }
   override func mouseUp(with event: NSEvent) {
+    if panOrigin != nil {
+      panOrigin = nil
+      NSCursor.openHand.set()
+      return
+    }
     if changing {
       if let mark = marks.last, mark.points.count == 1,
         ![Ink.text, .number, .watermark].contains(mark.tool)
@@ -308,6 +365,19 @@ final class Canvas: NSView {
   }
   override func rightMouseDown(with event: NSEvent) { session?.cancel() }
   override func keyDown(with e: NSEvent) {
+    if longEditor, e.keyCode == 49, !changing {
+      handMode = true
+      window?.invalidateCursorRects(for: self)
+      return
+    }
+    if longEditor, e.modifierFlags.contains(.command) {
+      switch e.keyCode {
+      case 27, 78: zoomEditor(0); return
+      case 24, 69: zoomEditor(1); return
+      case 29, 82: zoomEditor(2); return
+      default: break
+      }
+    }
     if e.keyCode == 53 {
       session?.cancel()
       return

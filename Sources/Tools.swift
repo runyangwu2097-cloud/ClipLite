@@ -133,6 +133,20 @@ extension Canvas {
       button.isEnabled = enabled
       bar.addArrangedSubview(button)
     }
+    if longEditor {
+      add("minus.magnifyingglass", L("缩小") + " ⌘−", 8)
+      zoomLabel.removeFromSuperview()
+      zoomLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+      zoomLabel.textColor = .white
+      zoomLabel.alignment = .center
+      if zoomLabel.constraints.isEmpty { zoomLabel.widthAnchor.constraint(equalToConstant: 52).isActive = true }
+      bar.addArrangedSubview(zoomLabel)
+      redrawEditor()
+      add("plus.magnifyingglass", L("放大") + " ⌘+", 9)
+      add("arrow.up.left.and.arrow.down.right", L("适应窗口") + " ⌘0", 10)
+      add("arrow.left.and.right", L("适应宽度"), 11)
+      divider()
+    }
     add("arrow.uturn.backward", L("撤销 ⌘Z"), 0, !marks.isEmpty)
     add("arrow.uturn.forward", L("重做 ⇧⌘Z"), 1, !redo.isEmpty)
     if !longEditor { add("arrow.up.and.down.square", L("滚动长截图（先完成滚动再标注）"), 2, marks.isEmpty) }
@@ -144,8 +158,8 @@ extension Canvas {
     add("checkmark", L("复制并完成 ↩"), 7)
     addSubview(bar)
     let size = bar.fittingSize
-    let x = min(bounds.width - size.width - 10, max(10, selection.maxX - size.width))
-    let y =
+    let x = longEditor ? (bounds.width - size.width) / 2 : min(bounds.width - size.width - 10, max(10, selection.maxX - size.width))
+    let y: CGFloat = longEditor ? 12 :
       selection.minY > size.height + 16
       ? selection.minY - size.height - 10
       : (selection.maxY + size.height + 35 < bounds.height ? selection.maxY + 30 : 12)
@@ -184,6 +198,7 @@ extension Canvas {
     case 5: session?.save()
     case 6: session?.cancel()
     case 7: session?.copy()
+    case 8...11: zoomEditor(sender.tag - 8)
     default: break
     }
   }

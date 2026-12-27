@@ -110,7 +110,7 @@ def functional():
     for language in ("zh-Hans", "en"):
         send("language " + language, language)
         send("screen")
-        for name in ("hint", "long-hint"):
+        for name in ("hint", "long-hint", "editor-long", "scroll-map"):
             Path(f".build/{name}-{language}.png").write_bytes((root / f"{name}.png").read_bytes())
         send("show")
         for style in ("light", "dark"):

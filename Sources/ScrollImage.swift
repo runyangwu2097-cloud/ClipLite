@@ -74,6 +74,9 @@ final class ScrollImage {
   private var signature = [UInt8]()
   private var lastView = [UInt8]()
   private static let lanes = 48
+  private(set) var viewportTop = 0
+  var viewport: Range<Int> { viewportTop..<(viewportTop + height) }
+  var rowLimit: Int { min(32760, 33_000_000 / width) }
   var rows: Int { pixels.count / (width * 4) }
   init(_ first: CGImage) throws {
     width = first.width
@@ -134,41 +137,36 @@ final class ScrollImage {
       return Double(delta) / Double(max(n, 1))
     }
 
-    // A full viewport already captured takes priority over a shorter, possibly
-    // repetitive overlap at either end. Sparse filtering bounds revisit costs.
-    if frontier > 0 {
-      var known = [(Int, Double)]()
-      for offset in 0..<frontier where error(offset, 12, sparse: true) < 6 {
-        let score = error(offset, 40)
-        if score < 4 { known.append((offset, score)) }
-      }
-      for (offset, _) in known.sorted(by: { $0.1 < $1.1 }).prefix(12) {
-        if error(offset, height) < 0.35 {
-          lastView = next
-          return .revisited
-        }
-      }
-    }
-    var candidates = [(Int, Double)]()
+    // Locate the viewport in one coordinate system, including both overhangs.
+    // Search nearby first so repeated content stays close to the previous view.
     let reach = height - max(40, height / 5)
-    for offset in -reach..<0 {
-      let score = error(offset, 40)
-      if score < 4 { candidates.append((offset, score)) }
+    var candidates = [(top: Int, score: Double)]()
+    let distance = max(viewportTop, frontier - viewportTop) + reach
+    for d in 0...distance {
+      for offset in [viewportTop - d, viewportTop + d] {
+        guard offset >= -reach, offset <= frontier + reach,
+          error(offset, 12, sparse: true) < 6 else { continue }
+        let score = error(offset, 40)
+        if score < 4 { candidates.append((offset, score)) }
+        if d == 0 { break }
+      }
     }
-    for offset in frontier...(frontier + reach) {
-      let score = error(offset, 40)
-      if score < 4 { candidates.append((offset, score)) }
+    // Bound full comparisons even on mostly blank pages. Stable ties prefer
+    // the smallest movement, regardless of scroll direction.
+    let matches = candidates.sorted { $0.score < $1.score }.prefix(16)
+      .map { (top: $0.top, score: error($0.top, height)) }
+    guard let best = matches.min(by: { $0.score < $1.score }), best.score < 2.2
+    else { return .unmatched }
+    let top = best.top
+    if (0...frontier).contains(top) {
+      let moved = top != viewportTop
+      viewportTop = top
+      lastView = next
+      return moved ? .revisited : .same
     }
-    let finalists = candidates.sorted { $0.1 < $1.1 }.prefix(12).map { ($0.0, error($0.0, height)) }
-      .sorted { $0.1 < $1.1 }
-    guard let best = finalists.first, best.1 < 2.2 else { return .unmatched }
-    let above = best.0 < 0
-    let shift = above ? -best.0 : best.0 - frontier
-    if shift == 0 { lastView = next; return .same }
-    if finalists.contains(where: { abs($0.0 - best.0) > 2 && $0.1 <= best.1 + 0.015 }) {
-      return .unmatched
-    }
-    guard rows + shift <= min(32760, 33_000_000 / width) else { return .limit }
+    let above = top < 0
+    let shift = above ? -top : top - frontier
+    guard rows + shift <= rowLimit else { return .limit }
     // Put the seam halfway through the overlap. Replace a sticky header
     // when extending up, or a sticky footer when extending down.
     let trim = (height - shift) / 2
@@ -180,6 +178,7 @@ final class ScrollImage {
     }
     pixels.replaceSubrange(range(cut, stride: width * 4), with: bytes[range(incoming, stride: width * 4)])
     signature.replaceSubrange(range(cut, stride: lanes), with: next[range(incoming, stride: lanes)])
+    viewportTop = above ? 0 : rows - height
     lastView = next
     return .added(shift)
   }

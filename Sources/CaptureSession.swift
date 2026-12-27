@@ -41,6 +41,10 @@ final class CaptureSession: NSObject {
   var timer: Timer?
   var inFlight = false, automatic = false, finishing = false, still = 0, generation = 0
   var misses = 0
+  var scrollMonitor: Any?
+  var fastUntil: TimeInterval = 0
+  var nextSample: TimeInterval = 0
+  var firstMiss: TimeInterval?
   let state = NSTextField(labelWithString: "")
   var autoButton: NSButton?
   var escape: EventHotKeyRef?
@@ -261,8 +265,14 @@ final class CaptureSession: NSObject {
   }
   func pin() {
     guard let image = canvas.output(), let screen = source?.screen else { return }
-    let size = canvas.selection.size
-    let frame = canvas.selection.offsetBy(dx: screen.frame.minX, dy: screen.frame.minY)
+    var frame = canvas.selection.offsetBy(dx: screen.frame.minX, dy: screen.frame.minY)
+    if canvas.longEditor {
+      let safe = screen.visibleFrame.insetBy(dx: 32, dy: 32)
+      let scale = min(1, safe.width / frame.width, safe.height / frame.height)
+      let w = frame.width * scale, h = frame.height * scale
+      frame = NSMakeRect(safe.midX - w/2, safe.midY - h/2, w, h)
+    }
+    let size = frame.size
     let p = NSPanel(
       contentRect: frame,
       styleMask: [.titled, .closable, .resizable, .fullSizeContentView, .nonactivatingPanel],
