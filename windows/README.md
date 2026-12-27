@@ -14,6 +14,8 @@
 
 ## 开发
 
+首次接手请看 [Windows 开发指南](DEVELOPMENT.md)，包含环境准备、调试入口、实机验收和测试包制作。
+
 在 windows 目录使用 .NET 10 SDK。测试为控制台程序，断言失败返回非零退出码。
 
 ```powershell
