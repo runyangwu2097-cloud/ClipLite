@@ -4,7 +4,7 @@
 
 [Download for Apple Silicon](https://github.com/runyangwu2097-cloud/ClipLite/releases/latest) · macOS 13+
 
-[Download for Windows 11 x64](https://github.com/runyangwu2097-cloud/ClipLite/releases/download/windows-v1.5.0/ClipLite-1.5.0-windows-x64.zip) · [Windows guide](windows-native/README.md) · Unsigned portable ZIP. Extract and run ClipLite.exe. No .NET installation required.
+[Download for Windows 11 x64](https://github.com/runyangwu2097-cloud/ClipLite/releases/download/v1.5.0/ClipLite-1.5.0-windows-x64.zip) · [Windows guide](windows-native/README.md) · Unsigned portable ZIP. Extract and run ClipLite.exe. No .NET installation required.
 
 ## macOS
 

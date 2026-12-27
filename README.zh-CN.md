@@ -4,7 +4,7 @@
 
 [下载 Apple Silicon 版本](https://github.com/runyangwu2097-cloud/ClipLite/releases/latest) · macOS 13 及以上
 
-[下载 Windows 11 x64 版](https://github.com/runyangwu2097-cloud/ClipLite/releases/download/windows-v1.5.0/ClipLite-1.5.0-windows-x64.zip) · [Windows 使用指南](windows-native/README.md) · 未签名便携包，解压后运行 ClipLite.exe，无需安装 .NET。
+[下载 Windows 11 x64 版](https://github.com/runyangwu2097-cloud/ClipLite/releases/download/v1.5.0/ClipLite-1.5.0-windows-x64.zip) · [Windows 使用指南](windows-native/README.md) · 未签名便携包，解压后运行 ClipLite.exe，无需安装 .NET。
 
 ## macOS
 
