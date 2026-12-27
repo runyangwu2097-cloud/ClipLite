@@ -1,4 +1,12 @@
 #!/bin/bash
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "${0%/*}/.."
+if [[ "${1:-}" == "--windows" ]]; then
+  shift
+  case "${1:-}" in
+    --notes) exec pwsh.exe -NoProfile -File scripts/release-windows.ps1 -Notes "${2:?missing notes}" ;;
+    --verify-only) exec pwsh.exe -NoProfile -File scripts/release-windows.ps1 -VerifyOnly ;;
+    *) echo "Expected --notes FILE or --verify-only" >&2; exit 2 ;;
+  esac
+fi
 exec python3 scripts/github_release.py "$@"

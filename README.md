@@ -4,6 +4,10 @@
 
 [Download for Apple Silicon](https://github.com/runyangwu2097-cloud/ClipLite/releases/latest) · macOS 13+
 
+[Download for Windows 11 x64](https://github.com/runyangwu2097-cloud/ClipLite/releases/download/windows-v1.5.0/ClipLite-1.5.0-windows-x64.zip) · [Windows guide](windows-native/README.md) · Unsigned portable ZIP. Extract and run ClipLite.exe. No .NET installation required.
+
+## macOS
+
 The public ZIP is ad hoc signed and has no Developer ID notarization. macOS may block it. You can build from source with your own Apple Development certificate. Keep locally signed installations on the same signing identity to preserve permissions.
 
 ClipLite is a lightweight clipboard manager and screenshot tool for Apple Silicon Macs. It lives in the menu bar and keeps your text and images on your Mac. Open history, type to filter, then click a result or press Return to paste it into the previous app.
